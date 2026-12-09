@@ -9,6 +9,7 @@ import { htmlInjector, scriptTag } from './inject-html.js';
  * @param {{ port?: number }} [options]
  */
 export default function tactile(options = {}) {
+  if (process.env.TACTILE === '0') return { name: 'tactile' };
   const port = options.port || DEFAULT_PORT;
   let root = process.cwd();
   return {
