@@ -15,7 +15,8 @@ No more screenshots with "make this bigger, delete that, change this text". Open
 You need [Node.js](https://nodejs.org) 18 or newer.
 
 ```bash
-npx tactile-dev init
+npm i -D https://codeload.github.com/AbdAlm10/tactile/tar.gz/main
+npx tactile init --no-install
 ```
 
 Then run your dev server as usual (`npm run dev`), open the app and press **Alt+T**.
