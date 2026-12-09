@@ -12,6 +12,8 @@ No more screenshots with "make this bigger, delete that, change this text". Open
 
 ## Quick start
 
+You need [Node.js](https://nodejs.org) 18 or newer.
+
 ```bash
 npx tactile-dev init
 ```
@@ -40,12 +42,11 @@ Plain edits are instant and need no AI and no internet. Only **Ask AI** uses Cla
 
 ## AI setup
 
-Tactile picks the first one available:
+Click **⚙** in Tactile's bottom bar, paste your Claude API key (get one at [console.anthropic.com](https://console.anthropic.com/settings/keys)) and pick a model. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
 
-1. **Claude API**: `ant auth login`, or set `ANTHROPIC_API_KEY`.
-2. **Claude Code**: if the `claude` CLI is installed, Tactile uses it, with no extra setup.
+Without a saved key, Tactile falls back to `ANTHROPIC_API_KEY` / `ant auth login`, or to Claude Code if the `claude` CLI is installed.
 
-Force one with `TACTILE_AI=api` or `TACTILE_AI=claude-code`. Change the model with `TACTILE_MODEL` (default `claude-opus-5-5`).
+Force one with `TACTILE_AI=api` or `TACTILE_AI=claude-code`.
 
 ## Manual setup
 

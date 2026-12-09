@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Editor, UserError } from './editor.js';
-import { runAi, detectAiMode } from './ai.js';
+import { runAi, detectAiMode, verifyKey, currentModel } from './ai.js';
+import { loadConfig, saveConfig, keyHint, MODELS } from './config.js';
 import { getToken, overlayUrl, DEFAULT_PORT } from './token.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -67,6 +68,9 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
       if (req.method === 'GET' && url.pathname === '/api/info') {
         return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
       }
+      if (req.method === 'GET' && url.pathname === '/api/settings') {
+        return send(200, settingsView());
+      }
       if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
       const body = await readJson(req);
       let result;
@@ -77,6 +81,23 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
         case '/api/ai':
           result = await serial(() => runAi(editor, body));
           break;
+        case '/api/settings': {
+          const next = {};
+          if (body.clearKey) next.apiKey = null;
+          if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+            const key = body.apiKey.trim();
+            if (!/^sk-ant-[\w-]{20,}$/.test(key)) throw new UserError('That does not look like a Claude API key (it starts with sk-ant-).');
+            await verifyKey(key, body.model || currentModel());
+            next.apiKey = key;
+          }
+          if (typeof body.model === 'string') {
+            if (!MODELS.some((m) => m.id === body.model)) throw new UserError('Unknown model');
+            next.model = body.model;
+          }
+          saveConfig(next);
+          result = { ...settingsView(), message: next.apiKey ? 'API key saved' : 'Settings saved' };
+          break;
+        }
         case '/api/undo':
           result = await serial(() => editor.undo());
           break;
@@ -111,6 +132,11 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
     });
   });
   return running;
+}
+
+function settingsView() {
+  const cfg = loadConfig();
+  return { hasKey: Boolean(cfg.apiKey), keyHint: keyHint(cfg.apiKey), model: currentModel(), models: MODELS, ai: detectAiMode() };
 }
 
 function readJson(req) {

@@ -5,12 +5,33 @@ import Anthropic from '@anthropic-ai/sdk';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import { UserError } from './editor.js';
+import { loadConfig } from './config.js';
 
-const MODEL = process.env.TACTILE_MODEL || 'claude-opus-5-5';
+const DEFAULT_MODEL = 'claude-opus-5-5';
+export const currentModel = () => loadConfig().model || process.env.TACTILE_MODEL || DEFAULT_MODEL;
+
+/** A client using the key saved in Tactile's settings, else the usual env vars / `ant` profile. */
+export function makeClient(apiKey = loadConfig().apiKey) {
+  return apiKey ? new Anthropic({ apiKey }) : new Anthropic();
+}
+
+/** Cheap check (no tokens used) that a key works. */
+export async function verifyKey(apiKey, model) {
+  try {
+    await makeClient(apiKey).models.retrieve(model || DEFAULT_MODEL);
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) throw new UserError('This API key was rejected. Check it and try again.');
+    if (err instanceof Anthropic.PermissionDeniedError) throw new UserError('This key has no access to that model.');
+    if (err instanceof Anthropic.NotFoundError) throw new UserError('That model is not available for this key.');
+    if (err instanceof Anthropic.APIError) throw new UserError(`Claude API error ${err.status}: ${err.message}`);
+    throw new UserError(`Could not reach the Claude API: ${err.message}`);
+  }
+}
 
 export function detectAiMode() {
   const forced = process.env.TACTILE_AI;
   if (forced === 'api' || forced === 'claude-code') return forced;
+  if (loadConfig().apiKey) return 'api';
   if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return 'api';
   const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['claude'], { encoding: 'utf8' });
   if (which.status === 0 && which.stdout.trim()) return 'claude-code';
@@ -66,26 +87,29 @@ export async function runAi(editor, req) {
 }
 
 async function runApi(editor, ctx, req) {
-  const client = new Anthropic();
+  const client = makeClient();
+  const model = currentModel();
+  const params = {
+    model,
+    max_tokens: 16000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+    system: SYSTEM,
+    messages: [{ role: 'user', content: buildPrompt(ctx, req) }],
+  };
   let response;
   try {
-    response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: buildPrompt(ctx, req) }],
-    });
+    // Haiku has no server-side fallback; the other models retry a declined request on another model.
+    response = model.startsWith('claude-haiku')
+      ? await client.messages.create(params)
+      : await client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) {
-      throw new UserError('Claude is not signed in. Run `ant auth login` (or set ANTHROPIC_API_KEY), or install Claude Code, then restart the dev server.');
+      throw new UserError('Your API key was rejected. Add a valid key in Tactile settings (⚙ in the bottom bar).');
     }
     if (err instanceof Anthropic.RateLimitError) throw new UserError('Claude is rate limited. Try again in a moment.');
     if (err instanceof Anthropic.APIError) throw new UserError(`Claude API error ${err.status}: ${err.message}`);
     if (/credentials|api key|apiKey|authToken/i.test(String(err?.message))) {
-      throw new UserError('No Claude credentials found. Run `ant auth login` (or set ANTHROPIC_API_KEY), or install Claude Code, then restart the dev server.');
+      throw new UserError('No Claude credentials found. Add your API key in Tactile settings (⚙ in the bottom bar).');
     }
     throw err;
   }

@@ -117,7 +117,7 @@
   .row:last-child { margin-bottom: 0; }
   .row label { width: 64px; color: #a49fbb; flex: none; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  input[type=text], input[type=number], textarea, select {
+  input[type=text], input[type=number], input[type=password], textarea, select {
     width: 100%; background: #0f0e15; color: #f3f1fa; border: 1px solid #2f2b3d; border-radius: 7px; padding: 6px 8px; font-size: 12px; outline: none; }
   input:focus, textarea:focus, select:focus { border-color: #8b5cf6; }
   textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
@@ -146,12 +146,22 @@
   .ai-row { display: flex; gap: 6px; margin-top: 6px; } .ai-row .btn { flex: 1; }
   .spin { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; display: inline-block; animation: s .7s linear infinite; vertical-align: -2px; }
   @keyframes s { to { transform: rotate(360deg); } }
-  .toasts { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .toasts { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
   .toast { pointer-events: auto; background: #17151f; color: #eee; border: 1px solid #2f2b3d; padding: 8px 12px; border-radius: 10px; font-size: 12px; max-width: 460px;
            box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: in .15s ease-out; }
   .toast.err { border-color: #7f1d1d; background: #2a1215; color: #fecaca; }
   .toast.ok::before { content: "✓ "; color: #86efac; }
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  .settings { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); width: 340px; pointer-events: auto; background: #17151f; color: #e8e6f0;
+              border: 1px solid #2f2b3d; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.45); font-size: 12px; padding: 14px; }
+  .settings h3 { margin: 0 0 4px; font-size: 14px; color: #fff; }
+  .settings p { margin: 0 0 12px; color: #8a84a3; line-height: 1.45; }
+  .settings p a { color: #a78bfa; }
+  .settings .field { margin-bottom: 10px; }
+  .settings .field > span { display: block; color: #a49fbb; margin-bottom: 4px; }
+  .settings .status { margin-bottom: 10px; padding: 7px 9px; border-radius: 8px; background: #14261b; color: #86efac; }
+  .settings .status.none { background: #2a2215; color: #fcd34d; }
+  .settings .btns { display: flex; gap: 6px; } .settings .btns .btn { flex: 1; }
   .help { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); pointer-events: none; background: rgba(23,21,31,.92); color: #cfcbe0;
           padding: 7px 12px; border-radius: 10px; font-size: 12px; }
   `;
@@ -160,6 +170,7 @@
     <div class="box hover" hidden><div class="tag"></div></div>
     <div class="sels"></div>
     <div class="panel" hidden></div>
+    <div class="settings" hidden></div>
     <div class="toasts"></div>
     <div class="help" hidden>Click any element to edit it · double-click text to rewrite it · Esc to exit</div>
     <div class="dock"></div>`;
@@ -170,6 +181,7 @@
   const dock = $('.dock');
   const toasts = $('.toasts');
   const help = $('.help');
+  const settingsEl = $('.settings');
 
   function toast(msg, type = 'ok', ms = 2600) {
     const t = document.createElement('div');
@@ -184,6 +196,7 @@
     const aiLabel = state.info ? (state.info.ai === 'claude-code' ? 'Claude Code' : 'Claude API') : '';
     dock.innerHTML = `
       <button class="main ${state.on ? 'on' : ''}" data-a="toggle" title="Toggle edit mode (Alt+T)"><span class="dot"></span>Tactile <kbd>Alt T</kbd></button>
+      <button data-a="settings" title="AI settings (API key, model)">⚙</button>
       ${state.on ? `<span class="sep"></span>
       <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
       <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
@@ -194,6 +207,66 @@
     if (a === 'toggle') setOn(!state.on);
     if (a === 'undo') undo();
     if (a === 'redo') redo();
+    if (a === 'settings') settingsEl.hidden ? openSettings() : (settingsEl.hidden = true);
+  });
+
+  // ---------------- settings ----------------
+  async function openSettings(note) {
+    let cfg;
+    try {
+      cfg = await api('/api/settings');
+    } catch (e) {
+      return toast(e.message, 'err');
+    }
+    settingsEl.innerHTML = `
+      <button class="x" data-s="close">✕</button>
+      <h3>✦ AI settings</h3>
+      <p>${note ? esc(note) + '<br>' : ''}Paste your Claude API key. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> → API Keys.
+        It is saved only on this computer (<code>~/.tactile/config.json</code>), never in your project.</p>
+      <div class="status ${cfg.hasKey ? '' : 'none'}">${cfg.hasKey ? `Key saved: ${esc(cfg.keyHint)}` : cfg.ai === 'claude-code' ? 'No key saved. Using Claude Code instead.' : 'No key saved yet.'}</div>
+      <label class="field"><span>${cfg.hasKey ? 'Replace key' : 'API key'}</span><input type="password" data-s="key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Model</span><select data-s="model">${cfg.models.map((m) => `<option value="${m.id}" ${m.id === cfg.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>
+      <div class="btns">
+        <button class="btn primary" data-s="save">Save</button>
+        ${cfg.hasKey ? '<button class="btn danger" data-s="remove">Remove key</button>' : ''}
+      </div>`;
+    settingsEl.hidden = false;
+    settingsEl.querySelector('[data-s="key"]').focus();
+  }
+  async function saveSettings(body) {
+    const btn = settingsEl.querySelector('[data-s="save"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span> Checking…';
+    }
+    try {
+      const res = await api('/api/settings', body);
+      toast(res.message);
+      state.info = { ...state.info, ai: res.ai };
+      renderDock();
+      settingsEl.hidden = true;
+    } catch (e) {
+      toast(e.message, 'err');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Save';
+      }
+    }
+  }
+  settingsEl.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-s]')?.dataset.s;
+    if (a === 'close') settingsEl.hidden = true;
+    if (a === 'save') {
+      const key = settingsEl.querySelector('[data-s="key"]').value.trim();
+      const model = settingsEl.querySelector('[data-s="model"]').value;
+      saveSettings(key ? { apiKey: key, model } : { model });
+    }
+    if (a === 'remove') saveSettings({ clearKey: true });
+  });
+  settingsEl.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && e.target.dataset.s === 'key') settingsEl.querySelector('[data-s="save"]').click();
+    if (e.key === 'Escape') settingsEl.hidden = true;
   });
 
   function setOn(on) {
@@ -555,7 +628,12 @@
     btn.innerHTML = '<span class="spin"></span> Claude is editing…';
     const vals = readProps(s.el);
     const dom = { tag: tagName(s.el), text: s.el.textContent.trim().slice(0, 200), computed: vals, html: s.el.outerHTML.replace(/ data-tactile="[^"]*"/g, '').slice(0, 1500) };
-    const res = await run('Done', () => api('/api/ai', { loc: s.loc, prompt, dom }));
+    const res = await run('Done', () =>
+      api('/api/ai', { loc: s.loc, prompt, dom }).catch((e) => {
+        if (/Tactile settings/.test(e.message)) openSettings('Claude needs an API key first.');
+        throw e;
+      }),
+    );
     if (btn.isConnected) {
       btn.disabled = false;
       btn.textContent = 'Apply with Claude';
