@@ -1,0 +1,7 @@
+{
+  "name": "tactile-example-next",
+  "private": true,
+  "scripts": { "dev": "next dev -p 3000", "build": "next build" },
+  "dependencies": { "next": "latest", "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": { "tactile-dev": "file:../..", "typescript": "^5", "@types/react": "^19", "@types/node": "^22" }
+}

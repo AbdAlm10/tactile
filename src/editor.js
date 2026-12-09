@@ -300,7 +300,11 @@ export class Editor {
     const idx = props.findIndex((p) => p.type === 'ObjectProperty' && !p.computed && (p.key.name === key || p.key.value === key));
     if (idx >= 0) {
       const p = props[idx];
-      if (!remove) return splice(code, p.value.start, p.value.end, val);
+      if (!remove) {
+        // Keep the file's style: fontSize: 40 stays a number when the new value is in px.
+        const keepNumber = p.value.type === 'NumericLiteral' && typeof value === 'string' && /^-?[\d.]+px$/.test(value);
+        return splice(code, p.value.start, p.value.end, keepNumber ? String(parseFloat(value)) : val);
+      }
       if (props.length === 1) {
         // style={{ a: 1 }} -> drop the whole attribute
         let s = attr.start;

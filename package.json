@@ -19,10 +19,11 @@
     "bin",
     "src",
     "overlay",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [
     "visual-editing",

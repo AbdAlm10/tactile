@@ -1,0 +1,100 @@
+<div align="center">
+
+# ✦ Tactile
+
+**Design your React app by clicking it. Every change is written straight back into your source code.**
+
+![Tactile editing a page](docs/screenshot.png)
+
+</div>
+
+No more screenshots with "make this bigger, delete that, change this text". Open your app on localhost, press **Alt+T**, click any element and edit it like you would in a design tool. Tactile edits the **real code** (JSX, Tailwind classes, `style={{}}`), and your dev server hot-reloads the result.
+
+## Quick start
+
+```bash
+npx tactile-dev init
+```
+
+Then run your dev server as usual (`npm run dev`), open the app and press **Alt+T**.
+
+Supports **Vite + React** and **Next.js** (App and Pages Router, Turbopack and webpack). Works with **Tailwind** (v3 and v4) and plain styles.
+
+## What you can do
+
+| Action | How | What happens in your code |
+| --- | --- | --- |
+| Select | Click any element | Panel shows its file and line (click it to open in VS Code) |
+| Edit text | Double-click the text, type, Enter | The JSX text is replaced. Text that comes from arrays or props (`{item.title}`) is traced back to its string literal |
+| Font size, weight, align, color | Panel → Typography | Tailwind classes are swapped (`text-xl` → `text-3xl`), otherwise `style={{}}` is updated |
+| Fill, padding, margin, radius, opacity, size | Panel → Box | Same as above |
+| Links, images, inputs | Panel → Attributes | `href`, `src`, `alt`, `placeholder` are set |
+| Reorder | `Alt+↑` / `Alt+↓` | The JSX element swaps places with its sibling |
+| Duplicate / delete | `Ctrl/Cmd+D` / `Delete` | The JSX element is copied / removed |
+| Anything else | Panel → **Ask AI**: "make this a gradient card with a soft shadow" | Claude edits the component |
+| Undo / redo | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | The file is restored |
+
+Other keys: `↑` selects the parent, `Enter` edits text, `Esc` deselects / exits.
+
+Plain edits are instant and need no AI and no internet. Only **Ask AI** uses Claude.
+
+## AI setup
+
+Tactile picks the first one available:
+
+1. **Claude API**: `ant auth login`, or set `ANTHROPIC_API_KEY`.
+2. **Claude Code**: if the `claude` CLI is installed, Tactile uses it, with no extra setup.
+
+Force one with `TACTILE_AI=api` or `TACTILE_AI=claude-code`. Change the model with `TACTILE_MODEL` (default `claude-opus-5-5`).
+
+## Manual setup
+
+**Vite** (`vite.config.ts`):
+
+```js
+import tactile from 'tactile-dev/vite'
+
+export default defineConfig({
+  plugins: [tactile(), react()],
+})
+```
+
+**Next.js** (`next.config.ts`):
+
+```js
+import { withTactile } from 'tactile-dev/next'
+
+export default withTactile(nextConfig)
+```
+
+## How it works
+
+1. **At build time (dev only)** a small Babel-parser pass adds `data-tactile="src/App.tsx:12:4"` to every HTML element in your JSX, so every DOM node knows where it came from.
+2. **In the browser** an overlay (isolated in a shadow DOM) lets you hover, select and edit. Changes are previewed instantly.
+3. **A local server** (`127.0.0.1:7331`) receives the edit, parses the file, finds that exact element and changes only the characters it needs. The rest of the file stays byte-for-byte the same, so your diffs stay clean.
+4. Your dev server's hot reload shows the real result.
+
+Production builds are not touched: nothing is added when `NODE_ENV=production`.
+
+## Security
+
+The server only listens on `127.0.0.1`, rejects foreign `Host` headers (DNS rebinding) and non-localhost origins, and requires a random per-project token that is written only into your own dev pages. It refuses paths outside your project.
+
+## Limits (for now)
+
+- Elements rendered from a list share one source line, so a style edit applies to every item (the panel shows `×N`).
+- Responsive/state classes (`md:text-xl`, `hover:…`) are kept as-is. Visual edits change the base style.
+- A component's root element can't be deleted or moved from inside it. Select it where it's used, or use Ask AI.
+- One project at a time per port. Use `TACTILE_PORT` to run more.
+
+## Development
+
+```bash
+npm install
+npm test
+cd examples/vite-react && npm install && npm run dev
+```
+
+## License
+
+MIT

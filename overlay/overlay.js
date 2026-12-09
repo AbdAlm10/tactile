@@ -43,7 +43,7 @@
   const host = document.createElement('tactile-overlay');
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
   const root = host.attachShadow({ mode: 'open' });
-  const isOurs = (node) => node === host || (node && host.contains(node));
+  const isOurs = (node) => node === host || (node instanceof Node && host.contains(node));
 
   const locOf = (el) => el && el.getAttribute && el.getAttribute(ATTR);
   const findTagged = (node) => {
@@ -103,7 +103,7 @@
   .panel { position: fixed; top: 12px; right: 12px; width: 288px; max-height: calc(100vh - 24px); overflow: auto; pointer-events: auto;
            background: #17151f; color: #e8e6f0; border: 1px solid #2f2b3d; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
   .panel::-webkit-scrollbar { width: 8px; } .panel::-webkit-scrollbar-thumb { background: #2f2b3d; border-radius: 8px; }
-  .head { padding: 12px 14px 10px; border-bottom: 1px solid #2a2639; position: sticky; top: 0; background: #17151f; z-index: 1; }
+  .head { cursor: grab; user-select: none; padding: 12px 14px 10px; border-bottom: 1px solid #2a2639; position: sticky; top: 0; background: #17151f; z-index: 1; }
   .head .t { font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; }
   .head .t .pill { font-size: 10px; font-weight: 600; background: #2a2639; color: #bdb7d6; padding: 1px 6px; border-radius: 99px; }
   .head a { color: #a78bfa; text-decoration: none; font-size: 11px; }
@@ -146,7 +146,7 @@
   .ai-row { display: flex; gap: 6px; margin-top: 6px; } .ai-row .btn { flex: 1; }
   .spin { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; display: inline-block; animation: s .7s linear infinite; vertical-align: -2px; }
   @keyframes s { to { transform: rotate(360deg); } }
-  .toasts { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .toasts { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
   .toast { pointer-events: auto; background: #17151f; color: #eee; border: 1px solid #2f2b3d; padding: 8px 12px; border-radius: 10px; font-size: 12px; max-width: 460px;
            box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: in .15s ease-out; }
   .toast.err { border-color: #7f1d1d; background: #2a1215; color: #fecaca; }
@@ -279,6 +279,13 @@
       if (primary) tag.textContent = tagName(el);
       placeBox(b, el);
     });
+    if (s && !panel.hidden && !panelPos) {
+      // Keep the panel from covering what you are editing.
+      const r = s.el.getBoundingClientRect();
+      const left = r.right > innerWidth - 312 && r.left > 312;
+      panel.style.left = left ? '12px' : 'auto';
+      panel.style.right = left ? 'auto' : '12px';
+    }
   }
 
   let raf = 0;
@@ -647,6 +654,10 @@
       } else if (e.key === 'Escape') {
         e.preventDefault();
         stopTextEdit(false);
+      } else if (e.key === ' ') {
+        // Buttons swallow the space key as a "press"; insert it ourselves.
+        e.preventDefault();
+        document.execCommand('insertText', false, ' ');
       }
       return;
     }
@@ -673,6 +684,29 @@
       e.stopPropagation();
     }
   }
+
+  // ---------------- panel dragging ----------------
+  let panelPos = null;
+  panel.addEventListener('pointerdown', (e) => {
+    const head = e.target.closest('.head');
+    if (!head || e.target.closest('a, button')) return;
+    e.preventDefault();
+    const r = panel.getBoundingClientRect();
+    const dx = e.clientX - r.left;
+    const dy = e.clientY - r.top;
+    const move = (ev) => {
+      panelPos = { x: Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)), y: Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy)) };
+      panel.style.left = panelPos.x + 'px';
+      panel.style.top = panelPos.y + 'px';
+      panel.style.right = 'auto';
+    };
+    const up = () => {
+      removeEventListener('pointermove', move, true);
+      removeEventListener('pointerup', up, true);
+    };
+    addEventListener('pointermove', move, true);
+    addEventListener('pointerup', up, true);
+  });
 
   // ---------------- panel events ----------------
   panel.addEventListener('click', (e) => {
