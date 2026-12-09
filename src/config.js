@@ -1,4 +1,4 @@
-// User-level settings (API key, model). Stored in your home folder, never in the
+// User-level settings (API key, provider, model). Stored in your home folder, never in the
 // project, so a key can't end up in git by accident.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,11 +6,6 @@ import path from 'node:path';
 
 export const CONFIG_PATH = path.join(os.homedir(), '.tactile', 'config.json');
 
-export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (best)' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (faster)' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (fastest, cheapest)' },
-];
 
 export function loadConfig() {
   try {

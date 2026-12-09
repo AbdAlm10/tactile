@@ -7,8 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Editor, UserError } from './editor.js';
-import { runAi, detectAiMode, verifyKey, currentModel } from './ai.js';
-import { loadConfig, saveConfig, keyHint, MODELS } from './config.js';
+import { runAi, detectAiMode, verifyKey, aiLabel, activeCredentials } from './ai.js';
+import { PROVIDERS } from './providers.js';
+import { loadConfig, saveConfig, keyHint } from './config.js';
 import { getToken, overlayUrl, DEFAULT_PORT } from './token.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +70,7 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
 
     try {
       if (req.method === 'GET' && url.pathname === '/api/info') {
-        return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
+        return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), aiLabel: aiLabel(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
       }
       if (req.method === 'GET' && url.pathname === '/api/check') {
         // Dry run used by `tactile doctor`: can this element be found in the source?
@@ -94,19 +95,15 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
           break;
         case '/api/settings': {
           const next = {};
-          if (body.clearKey) next.apiKey = null;
+          if (body.clearKey) Object.assign(next, { apiKey: null, provider: null, model: null });
           if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
             const key = body.apiKey.trim();
-            if (!/^sk-ant-[\w-]{20,}$/.test(key)) throw new UserError('That does not look like a Claude API key (it starts with sk-ant-).');
-            await verifyKey(key, body.model || currentModel());
-            next.apiKey = key;
-          }
-          if (typeof body.model === 'string') {
-            if (!MODELS.some((m) => m.id === body.model)) throw new UserError('Unknown model');
-            next.model = body.model;
+            if (!/^[\w.:-]{16,300}$/.test(key)) throw new UserError('That does not look like an API key.');
+            const { provider, model } = await verifyKey(key);
+            Object.assign(next, { apiKey: key, provider, model });
           }
           saveConfig(next);
-          result = { ...settingsView(), message: next.apiKey ? 'API key saved' : 'Settings saved' };
+          result = { ...settingsView(), message: next.apiKey ? `Connected to ${PROVIDERS[next.provider].name} · ${next.model}` : 'Settings saved' };
           break;
         }
         case '/api/undo':
@@ -147,7 +144,16 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
 
 function settingsView() {
   const cfg = loadConfig();
-  return { hasKey: Boolean(cfg.apiKey), keyHint: keyHint(cfg.apiKey), model: currentModel(), models: MODELS, ai: detectAiMode() };
+  const cred = activeCredentials();
+  return {
+    hasKey: Boolean(cfg.apiKey),
+    keyHint: keyHint(cfg.apiKey),
+    provider: cred ? PROVIDERS[cred.provider].name : null,
+    model: cred?.model || null,
+    fromEnv: Boolean(cred && !cfg.apiKey),
+    ai: detectAiMode(),
+    aiLabel: aiLabel(),
+  };
 }
 
 function readJson(req) {

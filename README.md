@@ -44,18 +44,20 @@ Styles are written the way your project already writes them: **Tailwind** classe
 | Links, images, inputs | Panel → Attributes | `href`, `src`, `alt`, `placeholder` are set |
 | Reorder | `Alt+↑` / `Alt+↓` | The JSX element swaps places with its sibling |
 | Duplicate / delete | `Ctrl/Cmd+D` / `Delete` | The JSX element is copied / removed |
-| Anything else | Panel → **Ask AI**: "make this a gradient card with a soft shadow" | Claude edits the component |
+| Anything else | Panel → **Ask AI**: "make this a gradient card with a soft shadow" | The AI edits the component |
 | Undo / redo | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | The file is restored |
 
 Other keys: `↑` selects the parent, `Enter` edits text, `Esc` deselects / exits.
 
-Plain edits are instant and need no AI and no internet. Only **Ask AI** uses Claude.
+Plain edits are instant and need no AI and no internet. Only **Ask AI** uses an AI model.
 
 ## AI setup
 
-Click **⚙** in Tactile's bottom bar, paste your Claude API key (get one at [console.anthropic.com](https://console.anthropic.com/settings/keys)) and pick a model. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
+Click **⚙** in Tactile's bottom bar and paste an API key from any supported provider: **OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, xAI Grok, DeepSeek or Mistral**. Tactile detects the provider from the key and picks that provider's strongest model automatically. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
 
-Without a saved key, Tactile falls back to `ANTHROPIC_API_KEY` / `ant auth login`, or to Claude Code if the `claude` CLI is installed.
+The same ⚙ window switches the interface language (English / العربية), error messages included.
+
+Without a saved key, Tactile uses the first of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY` or `MISTRAL_API_KEY` it finds (override the model with `TACTILE_MODEL`), or Claude Code if the `claude` CLI is installed.
 
 Force one with `TACTILE_AI=api` or `TACTILE_AI=claude-code`.
 

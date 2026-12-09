@@ -112,9 +112,9 @@ test('delete, duplicate, move, attr, undo/redo', async () => {
   assert.match(read(), /First<\/p>\n      <a href/);
 });
 
-test('refuses to delete a component root', async () => {
+test('refuses to duplicate a component root', async () => {
   const { editor } = project({ 'App.jsx': APP });
-  await assert.rejects(editor.apply({ op: 'delete', loc: loc(APP, 'main') }), /root of a component/);
+  await assert.rejects(editor.apply({ op: 'duplicate', loc: loc(APP, 'main') }), /root of a component/);
 });
 
 test('rejects paths outside the project', async () => {

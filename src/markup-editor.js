@@ -129,8 +129,7 @@ export class MarkupOps {
   }
 
   opDelete(code, abs, line, col) {
-    const { el, parent } = this.locate(code, abs, line, col);
-    this.requireParent(parent, 'delete');
+    const { el } = this.locate(code, abs, line, col);
     let s = el.start;
     let e = el.end;
     let ls = s;

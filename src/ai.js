@@ -1,41 +1,40 @@
-// Free-form edits ("make this section feel more premium") go to Claude.
-// Mode "api": Claude API via @anthropic-ai/sdk, returns exact search/replace edits.
+// Free-form edits ("make this section feel more premium") go to an AI model.
+// Mode "api": any supported provider's API (key saved in Tactile settings or an env var);
+//   the provider is detected from the key and the best model is picked automatically.
 // Mode "claude-code": shells out to the `claude` CLI, which edits files itself.
-import Anthropic from '@anthropic-ai/sdk';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
-import { UserError } from './editor.js';
+import { UserError } from './errors.js';
 import { loadConfig } from './config.js';
+import { PROVIDERS, ENV_KEYS, detectProvider, pickModel, complete } from './providers.js';
 
-const DEFAULT_MODEL = 'claude-opus-5-5';
-export const currentModel = () => loadConfig().model || process.env.TACTILE_MODEL || DEFAULT_MODEL;
-
-/** A client using the key saved in Tactile's settings, else the usual env vars / `ant` profile. */
-export function makeClient(apiKey = loadConfig().apiKey) {
-  return apiKey ? new Anthropic({ apiKey }) : new Anthropic();
+/** The key to use: the one saved in settings, else the first provider env var found. */
+export function activeCredentials() {
+  const cfg = loadConfig();
+  if (cfg.apiKey) return { provider: cfg.provider || 'anthropic', key: cfg.apiKey, model: cfg.model };
+  for (const [name, provider] of ENV_KEYS) if (process.env[name]) return { provider, key: process.env[name], model: process.env.TACTILE_MODEL };
+  return null;
 }
 
-/** Cheap check (no tokens used) that a key works. */
-export async function verifyKey(apiKey, model) {
-  try {
-    await makeClient(apiKey).models.retrieve(model || DEFAULT_MODEL);
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new UserError('This API key was rejected. Check it and try again.');
-    if (err instanceof Anthropic.PermissionDeniedError) throw new UserError('This key has no access to that model.');
-    if (err instanceof Anthropic.NotFoundError) throw new UserError('That model is not available for this key.');
-    if (err instanceof Anthropic.APIError) throw new UserError(`Claude API error ${err.status}: ${err.message}`);
-    throw new UserError(`Could not reach the Claude API: ${err.message}`);
-  }
+/** Detects the provider of a key and the best model it can use. Throws a UserError if no provider accepts it. */
+export async function verifyKey(apiKey) {
+  return detectProvider(apiKey);
 }
 
 export function detectAiMode() {
   const forced = process.env.TACTILE_AI;
   if (forced === 'api' || forced === 'claude-code') return forced;
-  if (loadConfig().apiKey) return 'api';
-  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return 'api';
+  if (activeCredentials()) return 'api';
   const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['claude'], { encoding: 'utf8' });
   if (which.status === 0 && which.stdout.trim()) return 'claude-code';
-  return 'api'; // may still work through an `ant auth login` profile
+  return 'api';
+}
+
+export function aiLabel() {
+  const mode = detectAiMode();
+  if (mode === 'claude-code') return 'Claude Code';
+  const c = activeCredentials();
+  return c ? `${PROVIDERS[c.provider].name}${c.model ? ` · ${c.model}` : ''}` : '';
 }
 
 const SYSTEM = `You are Tactile's code editor. A developer clicked an element in their running web app and described a change.
@@ -43,7 +42,8 @@ Change the source so the element looks/behaves as requested. Rules:
 - Make the smallest change that fully does what was asked. Keep the file's existing style, formatting and conventions (Tailwind classes if the file uses Tailwind, otherwise what it already uses).
 - Never touch data-tactile attributes (they are not in the source anyway).
 - Return edits as exact search/replace pairs on the given file. Each "search" must be copied verbatim from the file and occur exactly once; include a few surrounding characters when needed to make it unique.
-- If the request cannot be done inside this file, return no edits and explain why in "summary".`;
+- If the request cannot be done inside this file, return no edits and explain why in "summary".
+- Reply with only a JSON object: {"summary": string, "edits": [{"search": string, "replace": string}]}.`;
 
 const SCHEMA = {
   type: 'object',
@@ -75,7 +75,7 @@ Full file:
 ${ctx.code}
 \`\`\`
 
-Requested change: ${req.prompt}`;
+Requested change: ${req.prompt}${req.lang === 'ar' ? '\n\nWrite the summary in Arabic.' : ''}`;
 }
 
 export async function runAi(editor, req) {
@@ -87,48 +87,23 @@ export async function runAi(editor, req) {
 }
 
 async function runApi(editor, ctx, req) {
-  const client = makeClient();
-  const model = currentModel();
-  const params = {
-    model,
-    max_tokens: 16000,
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-    system: SYSTEM,
-    messages: [{ role: 'user', content: buildPrompt(ctx, req) }],
-  };
-  let response;
-  try {
-    // Haiku has no server-side fallback; the other models retry a declined request on another model.
-    response = model.startsWith('claude-haiku')
-      ? await client.messages.create(params)
-      : await client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) {
-      throw new UserError('Your API key was rejected. Add a valid key in Tactile settings (⚙ in the bottom bar).');
-    }
-    if (err instanceof Anthropic.RateLimitError) throw new UserError('Claude is rate limited. Try again in a moment.');
-    if (err instanceof Anthropic.APIError) throw new UserError(`Claude API error ${err.status}: ${err.message}`);
-    if (/credentials|api key|apiKey|authToken/i.test(String(err?.message))) {
-      throw new UserError('No Claude credentials found. Add your API key in Tactile settings (⚙ in the bottom bar).');
-    }
-    throw err;
-  }
-  if (response.stop_reason === 'refusal') throw new UserError('Claude declined this request.');
-  if (response.stop_reason === 'max_tokens') throw new UserError('The change was too large. Try a smaller request.');
-  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const cred = activeCredentials();
+  if (!cred) throw new UserError('No AI key found. Add your API key in Tactile settings (⚙ in the bottom bar).');
+  const model = cred.model || (await pickModel(cred.provider, cred.key));
+  const text = await complete({ ...cred, model, system: SYSTEM, user: buildPrompt(ctx, req), schema: SCHEMA });
   let out;
   try {
-    out = JSON.parse(text);
+    out = JSON.parse(text.replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/, '$1'));
   } catch {
-    throw new UserError('Claude returned an unreadable answer. Try again.');
+    throw new UserError('The AI returned an unreadable answer. Try again.');
   }
-  if (!Array.isArray(out.edits) || out.edits.length === 0) throw new UserError(out.summary || 'Claude made no changes.');
+  if (!Array.isArray(out.edits) || out.edits.length === 0) throw new UserError(out.summary || 'The AI made no changes.');
 
   let code = ctx.code;
   for (const { search, replace } of out.edits) {
     const first = code.indexOf(search);
-    if (!search || first < 0) throw new UserError('Claude proposed an edit that does not match the file. Try again.');
-    if (code.indexOf(search, first + 1) >= 0) throw new UserError('Claude proposed an ambiguous edit. Try a more specific request.');
+    if (!search || first < 0) throw new UserError('The AI proposed an edit that does not match the file. Try again.');
+    if (code.indexOf(search, first + 1) >= 0) throw new UserError('The AI proposed an ambiguous edit. Try a more specific request.');
     code = code.slice(0, first) + replace + code.slice(first + search.length);
   }
   const changed = await editor.commit(ctx.abs, ctx.code, code, `AI: ${req.prompt.slice(0, 40)}`);

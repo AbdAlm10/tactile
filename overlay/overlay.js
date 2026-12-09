@@ -9,6 +9,147 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
+  const LANG_KEY = 'tactile:lang';
+
+  // ---------------- language ----------------
+  let LANG = localStorage.getItem(LANG_KEY) || (/^ar/i.test(document.documentElement.lang || navigator.language || '') ? 'ar' : 'en');
+  const AR = {
+    'Toggle edit mode (Alt+T)': 'تشغيل/إيقاف وضع التعديل (Alt+T)',
+    'Settings (language, API key, model)': 'الإعدادات (اللغة، مفتاح API، النموذج)',
+    '⚠ Not connected': '⚠ غير متصل',
+    'Undo (Ctrl/Cmd+Z)': 'تراجع (Ctrl/Cmd+Z)',
+    '↶ Undo': '↶ تراجع',
+    'Redo (Ctrl/Cmd+Shift+Z)': 'إعادة (Ctrl/Cmd+Shift+Z)',
+    'AI edits run through {x}': 'تعديلات الذكاء الاصطناعي عبر {x}',
+    'Click any element to edit it · double-click text to rewrite it · Esc to exit': 'اضغط على أي عنصر لتعديله · اضغط مرتين على النص لتغييره · Esc للخروج',
+    '✦ Settings': '✦ الإعدادات',
+    'Language': 'اللغة',
+    'Paste an API key from any AI provider: {list}. The provider and the best model are detected automatically. The key is saved only on this computer ({path}), never in your project.': 'الصق مفتاح API من أي مزوّد ذكاء اصطناعي: {list}. يتم التعرّف على المزوّد واختيار أفضل نموذج تلقائياً. يُحفظ المفتاح على هذا الجهاز فقط ({path})، وليس داخل مشروعك.',
+    'Connected: {x}': 'متصل: {x}',
+    '(from an environment variable)': '(من متغير بيئة)',
+    'No key saved. Using Claude Code instead.': 'لا يوجد مفتاح محفوظ. يتم استخدام Claude Code بدلاً منه.',
+    'No key saved yet.': 'لم يتم حفظ مفتاح بعد.',
+    'Replace key': 'استبدال المفتاح',
+    'API key': 'مفتاح API',
+    'Save': 'حفظ',
+    'Remove key': 'حذف المفتاح',
+    'Checking…': 'جارٍ التحقق…',
+    'Rendered {n} times from the same line, e.g. in a list. Edits apply to all.': 'يظهر {n} مرات من نفس السطر (مثلاً في قائمة). التعديل يطبَّق عليها كلها.',
+    'Open in VS Code': 'فتح في VS Code',
+    'Deselect (Esc)': 'إلغاء التحديد (Esc)',
+    'Text': 'النص',
+    'Enter to apply · or double-click the text on the page': 'Enter للتطبيق · أو اضغط مرتين على النص في الصفحة',
+    'Typography': 'الخط',
+    'Size': 'الحجم',
+    'Weight': 'السماكة',
+    'Align': 'المحاذاة',
+    'Color': 'اللون',
+    'Box': 'الصندوق',
+    'Fill': 'الخلفية',
+    'Padding': 'الحشوة',
+    'Margin': 'الهامش',
+    'Radius': 'الانحناء',
+    'Opacity': 'الشفافية',
+    'Attributes': 'الخصائص',
+    'Element': 'العنصر',
+    'Select parent (↑ arrow)': 'تحديد العنصر الأب (سهم ↑)',
+    'Parent': 'الأب',
+    'Move up (Alt+↑)': 'تحريك للأعلى (Alt+↑)',
+    'Move down (Alt+↓)': 'تحريك للأسفل (Alt+↓)',
+    '↑ Move': '↑ تحريك',
+    '↓ Move': '↓ تحريك',
+    'Duplicate (Ctrl/Cmd+D)': 'تكرار (Ctrl/Cmd+D)',
+    'Duplicate': 'تكرار',
+    'Delete (Del)': 'حذف (Del)',
+    'Delete': 'حذف',
+    '✦ Ask AI': '✦ اطلب من الذكاء الاصطناعي',
+    'e.g. make this a gradient card with a soft shadow': 'مثلاً: اجعلها بطاقة بتدرج لوني وظل ناعم',
+    'Apply with AI': 'تطبيق بالذكاء الاصطناعي',
+    'AI is editing…': 'الذكاء الاصطناعي يعدّل…',
+    'Cmd/Ctrl+Enter to send. The AI edits {f} for you.': 'Ctrl+Enter للإرسال. الذكاء الاصطناعي سيعدّل {f}.',
+    'Remove': 'إزالة',
+    'none': 'بلا',
+    'mixed': 'مختلط',
+    // toasts and server messages
+    'Text updated': 'تم تحديث النص',
+    'Moved up': 'تم التحريك للأعلى',
+    'Moved down': 'تم التحريك للأسفل',
+    'Duplicated': 'تم التكرار',
+    'Done': 'تم',
+    'No editable parent': 'لا يوجد عنصر أب قابل للتعديل',
+    'Unknown color': 'لون غير معروف',
+    'The AI needs an API key first.': 'الذكاء الاصطناعي يحتاج مفتاح API أولاً.',
+    'This element contains other elements. Select the text itself, or use Ask AI.': 'هذا العنصر يحتوي عناصر أخرى. اختر النص نفسه، أو استخدم الذكاء الاصطناعي.',
+    'Cannot reach the Tactile server (port 7331)': 'تعذّر الوصول لخادم Tactile (المنفذ 7331)',
+    'API key saved': 'تم حفظ المفتاح',
+    'Settings saved': 'تم حفظ الإعدادات',
+    'Language changed': 'تم تغيير اللغة',
+    'That does not look like an API key.': 'هذا لا يبدو مفتاح API.',
+    'Describe the change first': 'اكتب التعديل المطلوب أولاً',
+    'Your API key was rejected. Add a valid key in Tactile settings (⚙ in the bottom bar).': 'تم رفض مفتاحك. أضف مفتاحاً صحيحاً من إعدادات Tactile (⚙ في الشريط السفلي).',
+    'The AI is rate limited. Try again in a moment.': 'تم تجاوز حد الطلبات. حاول بعد قليل.',
+    'No AI key found. Add your API key in Tactile settings (⚙ in the bottom bar).': 'لا يوجد مفتاح ذكاء اصطناعي. أضف مفتاحك من إعدادات Tactile (⚙ في الشريط السفلي).',
+    'The AI declined this request.': 'الذكاء الاصطناعي رفض هذا الطلب.',
+    'The change was too large. Try a smaller request.': 'التعديل كبير جداً. جرّب طلباً أصغر.',
+    'The AI returned an unreadable answer. Try again.': 'رد الذكاء الاصطناعي غير مفهوم. حاول مجدداً.',
+    'The AI made no changes.': 'الذكاء الاصطناعي لم يُجرِ أي تعديل.',
+    'The AI proposed an edit that does not match the file. Try again.': 'الذكاء الاصطناعي اقترح تعديلاً لا يطابق الملف. حاول مجدداً.',
+    'The AI proposed an ambiguous edit. Try a more specific request.': 'تعديل الذكاء الاصطناعي غير واضح. اكتب طلباً أدق.',
+    'Invalid element location': 'موقع العنصر غير صالح',
+    'Location is outside the project': 'الموقع خارج المشروع',
+    'Could not find this element in the source. Was the file changed? Try again in a second.': 'لم أجد هذا العنصر في الكود. هل تغيّر الملف؟ حاول بعد ثانية.',
+    'Nothing to undo': 'لا يوجد ما يمكن التراجع عنه',
+    'Nothing to redo': 'لا يوجد ما يمكن إعادته',
+    'File changed outside Tactile, so redo history was cleared.': 'تغيّر الملف خارج Tactile، فتم مسح سجل الإعادة.',
+    'This text is computed in code, so it cannot be edited directly. Ask AI instead.': 'هذا النص محسوب بالكود ولا يمكن تعديله مباشرة. اطلب من الذكاء الاصطناعي.',
+    'Could not find where this text comes from. Ask AI instead.': 'لم أجد مصدر هذا النص. اطلب من الذكاء الاصطناعي.',
+    'No style changes': 'لا توجد تغييرات',
+    'Already the first element': 'هذا أول عنصر',
+    'Already the last element': 'هذا آخر عنصر',
+    'Invalid attribute name': 'اسم خاصية غير صالح',
+    'This file has no editable template.': 'هذا الملف لا يحتوي قالباً قابلاً للتعديل.',
+    'This element has a dynamic style binding. Ask AI to change it.': 'تنسيق هذا العنصر ديناميكي. اطلب من الذكاء الاصطناعي تعديله.',
+    'Request too large': 'الطلب كبير جداً',
+    'Invalid JSON': 'بيانات غير صالحة',
+  };
+  const AR_RE = [
+    [/^Deleted <(.+)>$/, 'تم حذف <$1>'],
+    [/^(.+) updated$/, 'تم تحديث $1'],
+    [/^Undid: (\w+) in (.+)$/, 'تم التراجع عن تعديل في $2'],
+    [/^Redid: (\w+) in (.+)$/, 'تمت إعادة التعديل في $2'],
+    [/^Undid: AI: (.+)$/, 'تم التراجع عن تعديل الذكاء الاصطناعي: $1'],
+    [/^Redid: AI: (.+)$/, 'تمت إعادة تعديل الذكاء الاصطناعي: $1'],
+    [/^Undid: (.+)$/, 'تم التراجع: $1'],
+    [/^Redid: (.+)$/, 'تمت الإعادة: $1'],
+    [/^Tactile server error \((\d+)\)$/, 'خطأ في خادم Tactile ($1)'],
+    [/^AI API error (\d+): (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي ($1): $2'],
+    [/^AI API error: (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي: $1'],
+    [/^Could not reach (.+?): (.+)$/s, 'تعذّر الوصول إلى $1: $2'],
+    [/^This API key was rejected \(tried (.+)\)\. Check it and try again\.$/, 'تم رفض المفتاح (جرّبت: $1). تحقق منه وحاول مجدداً.'],
+    [/^Connected to (.+)$/, 'تم الاتصال بـ $1'],
+    [/^The AI declined this request \((.+)\)\.$/, 'الذكاء الاصطناعي رفض هذا الطلب ($1).'],
+    [/^Could not start Claude Code: (.+)$/s, 'تعذّر تشغيل Claude Code: $1'],
+    [/^Claude Code failed: (.+)$/s, 'فشل Claude Code: $1'],
+    [/^Can't find (.+) in the project\. Restart the dev server from the project folder\.$/, 'لم أجد $1 في المشروع. أعد تشغيل خادم التطوير من مجلد المشروع.'],
+    [/^(.+) changed outside Tactile, so undo history was cleared\.$/, 'تغيّر $1 خارج Tactile، فتم مسح سجل التراجع.'],
+    [/^This text appears in (\d+) places \((.+)\)\. Ask AI to pick the right one\.$/, 'هذا النص موجود في $1 أماكن ($2). اطلب من الذكاء الاصطناعي اختيار الصحيح.'],
+    [/^Can't (\w+) this element: .+$/, 'لا يمكن تنفيذ هذا على العنصر لأنه جذر مكوّن أو داخل تعبير JS. اختر العنصر الأب، أو اطلب من الذكاء الاصطناعي.'],
+    [/^Can't (\w+) this element\.$/, 'لا يمكن تنفيذ هذا على العنصر.'],
+    [/^Unknown operation: (.+)$/, 'عملية غير معروفة: $1'],
+    [/^Tactile token mismatch\..*$/s, 'رمز Tactile غير مطابق. أوقف خادم التطوير وشغّله من جديد ثم حدّث الصفحة.'],
+    [/^Failed to fetch$|^NetworkError.*$|^Load failed$/, 'تعذّر الاتصال بخادم Tactile. هل خادم التطوير يعمل؟'],
+    [/^Tactile: (.+)$/s, (m, x) => 'Tactile: ' + tr(x)],
+    [/^(.+) — run "npx tactile doctor" in your project folder for details\.$/s, (m, x) => tr(x) + ' — شغّل "npx tactile doctor" في مجلد مشروعك للتفاصيل.'],
+  ];
+  // t(): UI strings with {placeholders}. tr(): messages from the server or toasts.
+  const t = (s, v = {}) => ((LANG === 'ar' && AR[s]) || s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  function tr(msg) {
+    msg = String(msg);
+    if (LANG !== 'ar') return msg;
+    if (AR[msg]) return AR[msg];
+    for (const [re, to] of AR_RE) if (re.test(msg)) return msg.replace(re, to);
+    return msg;
+  }
 
   // ---------------- state ----------------
   const state = {
@@ -41,9 +182,11 @@
 
   // ---------------- dom helpers ----------------
   const host = document.createElement('tactile-overlay');
-  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;';
+  const applyDir = () => (host.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483647;direction:${LANG === 'ar' ? 'rtl' : 'ltr'};`);
+  applyDir();
   const root = host.attachShadow({ mode: 'open' });
-  const isOurs = (node) => node === host || (node instanceof Node && host.contains(node));
+  // Nodes inside the shadow root are not host.contains() matches, so check the root too.
+  const isOurs = (node) => node === host || (node instanceof Node && (host.contains(node) || node.getRootNode() === root));
 
   const locOf = (el) => el && el.getAttribute && el.getAttribute(ATTR);
   const findTagged = (node) => {
@@ -104,11 +247,11 @@
            background: #17151f; color: #e8e6f0; border: 1px solid #2f2b3d; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
   .panel::-webkit-scrollbar { width: 8px; } .panel::-webkit-scrollbar-thumb { background: #2f2b3d; border-radius: 8px; }
   .head { cursor: grab; user-select: none; padding: 12px 14px 10px; border-bottom: 1px solid #2a2639; position: sticky; top: 0; background: #17151f; z-index: 1; }
-  .head .t { font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; }
+  .head .t { padding-inline-end: 26px; font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px; }
   .head .t .pill { font-size: 10px; font-weight: 600; background: #2a2639; color: #bdb7d6; padding: 1px 6px; border-radius: 99px; }
   .head a { color: #a78bfa; text-decoration: none; font-size: 11px; }
   .head a:hover { text-decoration: underline; }
-  .x { all: unset; position: absolute; right: 10px; top: 10px; cursor: pointer; color: #8a84a3; font-size: 16px; padding: 2px 6px; border-radius: 6px; }
+  .x { all: unset; position: absolute; inset-inline-end: 10px; top: 10px; cursor: pointer; color: #8a84a3; font-size: 16px; padding: 2px 6px; border-radius: 6px; }
   .x:hover { background: #2a2639; color: #fff; }
   .sec { padding: 10px 14px 12px; border-bottom: 1px solid #2a2639; }
   .sec:last-child { border-bottom: 0; }
@@ -123,12 +266,12 @@
   textarea { resize: vertical; min-height: 54px; line-height: 1.4; }
   .num { display: flex; align-items: center; background: #0f0e15; border: 1px solid #2f2b3d; border-radius: 7px; overflow: hidden; flex: 1; }
   .num:focus-within { border-color: #8b5cf6; }
-  .num span { padding: 0 0 0 8px; color: #6f6a87; font-size: 10px; }
-  .num input { border: 0; background: transparent; padding: 6px 4px 6px 6px; min-width: 0; }
+  .num span { padding: 0; padding-inline-start: 8px; color: #6f6a87; font-size: 10px; }
+  .num input { border: 0; background: transparent; padding: 6px 4px; min-width: 0; }
   .num input::-webkit-inner-spin-button { display: none; }
   .num button { all: unset; cursor: pointer; padding: 0 8px; color: #a49fbb; font-size: 14px; line-height: 26px; }
   .num button:hover { color: #fff; background: #2a2639; }
-  .color { display: flex; align-items: center; gap: 6px; flex: 1; background: #0f0e15; border: 1px solid #2f2b3d; border-radius: 7px; padding: 3px 6px 3px 3px; }
+  .color { display: flex; align-items: center; gap: 6px; flex: 1; background: #0f0e15; border: 1px solid #2f2b3d; border-radius: 7px; padding: 3px 6px; }
   .color input[type=color] { all: unset; width: 22px; height: 22px; border-radius: 5px; cursor: pointer; border: 1px solid #3b3650; }
   .color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .color input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
   .color input[type=text] { border: 0; padding: 3px 2px; background: transparent; font-family: ui-monospace, monospace; }
@@ -154,7 +297,7 @@
   @keyframes in { from { opacity: 0; transform: translateY(6px); } }
   .settings { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); width: 340px; pointer-events: auto; background: #17151f; color: #e8e6f0;
               border: 1px solid #2f2b3d; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.45); font-size: 12px; padding: 14px; }
-  .settings h3 { margin: 0 0 4px; font-size: 14px; color: #fff; }
+  .settings h3 { padding-inline-end: 26px; margin: 0 0 4px; font-size: 14px; color: #fff; }
   .settings p { margin: 0 0 12px; color: #8a84a3; line-height: 1.45; }
   .settings p a { color: #a78bfa; }
   .settings .field { margin-bottom: 10px; }
@@ -162,6 +305,7 @@
   .settings .status { margin-bottom: 10px; padding: 7px 9px; border-radius: 8px; background: #14261b; color: #86efac; }
   .settings .status.none { background: #2a2215; color: #fcd34d; }
   .settings .btns { display: flex; gap: 6px; } .settings .btns .btn { flex: 1; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
   .help { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); pointer-events: none; background: rgba(23,21,31,.92); color: #cfcbe0;
           padding: 7px 12px; border-radius: 10px; font-size: 12px; }
   `;
@@ -172,7 +316,7 @@
     <div class="panel" hidden></div>
     <div class="settings" hidden></div>
     <div class="toasts"></div>
-    <div class="help" hidden>Click any element to edit it · double-click text to rewrite it · Esc to exit</div>
+    <div class="help" hidden></div>
     <div class="dock"></div>`;
   const $ = (s) => root.querySelector(s);
   const hoverBox = $('.hover');
@@ -182,26 +326,28 @@
   const toasts = $('.toasts');
   const help = $('.help');
   const settingsEl = $('.settings');
+  const renderHelp = () => (help.textContent = t('Click any element to edit it · double-click text to rewrite it · Esc to exit'));
+  renderHelp();
 
   function toast(msg, type = 'ok', ms = 2600) {
-    const t = document.createElement('div');
-    t.className = `toast ${type}`;
-    t.textContent = msg;
-    toasts.appendChild(t);
-    setTimeout(() => t.remove(), type === 'err' ? 6000 : ms);
+    const el = document.createElement('div');
+    el.className = `toast ${type}`;
+    el.textContent = tr(msg);
+    toasts.appendChild(el);
+    setTimeout(() => el.remove(), type === 'err' ? 6000 : ms);
   }
 
   // ---------------- dock ----------------
   function renderDock() {
-    const aiLabel = state.info ? (state.info.ai === 'claude-code' ? 'Claude Code' : 'Claude API') : '';
+    const aiLabel = state.info?.aiLabel || '';
     dock.innerHTML = `
-      <button class="main ${state.on ? 'on' : ''}" data-a="toggle" title="Toggle edit mode (Alt+T)"><span class="dot"></span>Tactile <kbd>Alt T</kbd></button>
-      <button data-a="settings" title="AI settings (API key, model)">⚙</button>
-      ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(state.connError)}">⚠ Not connected</button>` : ''}
+      <button class="main ${state.on ? 'on' : ''}" data-a="toggle" title="${t('Toggle edit mode (Alt+T)')}"><span class="dot"></span>Tactile <kbd>Alt T</kbd></button>
+      <button data-a="settings" title="${t('Settings (language, API key, model)')}">⚙</button>
+      ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(tr(state.connError))}">${t('⚠ Not connected')}</button>` : ''}
       ${state.on ? `<span class="sep"></span>
-      <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
-      <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
-      ${aiLabel ? `<span class="sep"></span><span style="padding:0 8px;color:#8a84a3" title="AI edits run through ${aiLabel}">✦ ${aiLabel}</span>` : ''}` : ''}`;
+      <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="${t('Undo (Ctrl/Cmd+Z)')}">${t('↶ Undo')}</button>
+      <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="${t('Redo (Ctrl/Cmd+Shift+Z)')}">↷</button>
+      ${aiLabel ? `<span class="sep"></span><span style="padding:0 8px;color:#8a84a3" title="${t('AI edits run through {x}', { x: aiLabel })}">✦ ${aiLabel}</span>` : ''}` : ''}`;
   }
   dock.addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
@@ -222,36 +368,48 @@
     }
     settingsEl.innerHTML = `
       <button class="x" data-s="close">✕</button>
-      <h3>✦ AI settings</h3>
-      <p>${note ? esc(note) + '<br>' : ''}Paste your Claude API key. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> → API Keys.
-        It is saved only on this computer (<code>~/.tactile/config.json</code>), never in your project.</p>
-      <div class="status ${cfg.hasKey ? '' : 'none'}">${cfg.hasKey ? `Key saved: ${esc(cfg.keyHint)}` : cfg.ai === 'claude-code' ? 'No key saved. Using Claude Code instead.' : 'No key saved yet.'}</div>
-      <label class="field"><span>${cfg.hasKey ? 'Replace key' : 'API key'}</span><input type="password" data-s="key" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"></label>
-      <label class="field"><span>Model</span><select data-s="model">${cfg.models.map((m) => `<option value="${m.id}" ${m.id === cfg.model ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>
+      <h3>${t('✦ Settings')}</h3>
+      <label class="field"><span>${t('Language')}</span><select data-s="lang">
+        <option value="en" ${LANG === 'en' ? 'selected' : ''}>English</option>
+        <option value="ar" ${LANG === 'ar' ? 'selected' : ''}>العربية</option>
+      </select></label>
+      <p>${note ? esc(tr(note)) + '<br>' : ''}${t('Paste an API key from any AI provider: {list}. The provider and the best model are detected automatically. The key is saved only on this computer ({path}), never in your project.', {
+        list: '<span dir="ltr">OpenAI, Gemini, Claude, Groq, OpenRouter, Grok, DeepSeek, Mistral</span>',
+        path: '<code dir="ltr">~/.tactile/config.json</code>',
+      })}</p>
+      <div class="status ${cfg.provider || cfg.ai === 'claude-code' ? '' : 'none'}">${
+        cfg.provider
+          ? t('Connected: {x}', { x: `<span dir="ltr">${esc(cfg.provider)}${cfg.model ? ' · ' + esc(cfg.model) : ''}${cfg.hasKey ? ' · ' + esc(cfg.keyHint) : ''}</span>` }) + (cfg.fromEnv ? ' ' + t('(from an environment variable)') : '')
+          : cfg.ai === 'claude-code'
+            ? t('No key saved. Using Claude Code instead.')
+            : t('No key saved yet.')
+      }</div>
+      <label class="field"><span>${cfg.hasKey ? t('Replace key') : t('API key')}</span><input type="password" dir="ltr" data-s="key" placeholder="sk-…  /  AIza…  /  gsk_…" autocomplete="off" spellcheck="false"></label>
       <div class="btns">
-        <button class="btn primary" data-s="save">Save</button>
-        ${cfg.hasKey ? '<button class="btn danger" data-s="remove">Remove key</button>' : ''}
+        <button class="btn primary" data-s="save">${t('Save')}</button>
+        ${cfg.hasKey ? `<button class="btn danger" data-s="remove">${t('Remove key')}</button>` : ''}
       </div>`;
     settingsEl.hidden = false;
+    help.hidden = true;
     settingsEl.querySelector('[data-s="key"]').focus();
   }
   async function saveSettings(body) {
     const btn = settingsEl.querySelector('[data-s="save"]');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span class="spin"></span> Checking…';
+      btn.innerHTML = `<span class="spin"></span> ${t('Checking…')}`;
     }
     try {
       const res = await api('/api/settings', body);
       toast(res.message);
-      state.info = { ...state.info, ai: res.ai };
+      state.info = { ...state.info, ai: res.ai, aiLabel: res.aiLabel };
       renderDock();
       settingsEl.hidden = true;
     } catch (e) {
       toast(e.message, 'err');
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Save';
+        btn.textContent = t('Save');
       }
     }
   }
@@ -260,10 +418,21 @@
     if (a === 'close') settingsEl.hidden = true;
     if (a === 'save') {
       const key = settingsEl.querySelector('[data-s="key"]').value.trim();
-      const model = settingsEl.querySelector('[data-s="model"]').value;
-      saveSettings(key ? { apiKey: key, model } : { model });
+      if (!key) return settingsEl.querySelector('[data-s="key"]').focus();
+      saveSettings({ apiKey: key });
     }
     if (a === 'remove') saveSettings({ clearKey: true });
+  });
+  settingsEl.addEventListener('change', (e) => {
+    if (e.target.dataset.s !== 'lang') return;
+    LANG = e.target.value;
+    localStorage.setItem(LANG_KEY, LANG);
+    applyDir();
+    renderHelp();
+    renderDock();
+    if (state.sel) renderPanel();
+    openSettings();
+    toast('Language changed');
   });
   settingsEl.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -408,8 +577,8 @@
       <button data-step="${step}" data-k="${key}">+</button></div></div>`;
   }
   function colorField(key, label) {
-    return `<div class="row"><label>${label}</label><div class="color"><input type="color" data-k="${key}"><input type="text" data-k="${key}" data-color placeholder="none">
-      <button data-clear="${key}" title="Remove">✕</button></div></div>`;
+    return `<div class="row"><label>${label}</label><div class="color"><input type="color" data-k="${key}"><input type="text" dir="ltr" data-k="${key}" data-color placeholder="${t('none')}">
+      <button data-clear="${key}" title="${t('Remove')}">✕</button></div></div>`;
   }
 
   function renderPanel() {
@@ -424,42 +593,42 @@
     const vscode = state.info ? `vscode://file/${state.info.root.replace(/\\/g, '/')}/${p.file}:${p.line}:${p.col + 1}` : '#';
     panel.innerHTML = `
       <div class="head">
-        <div class="t">&lt;${esc(tag)}&gt; ${count > 1 ? `<span class="pill" title="Rendered ${count} times from the same line, e.g. in a list. Edits apply to all.">×${count}</span>` : ''}</div>
-        <a href="${esc(vscode)}" title="Open in VS Code">${esc(p.file)}:${p.line}</a>
-        <button class="x" data-a="close" title="Deselect (Esc)">✕</button>
+        <div class="t">&lt;${esc(tag)}&gt; ${count > 1 ? `<span class="pill" title="${t('Rendered {n} times from the same line, e.g. in a list. Edits apply to all.', { n: count })}">×${count}</span>` : ''}</div>
+        <a dir="ltr" href="${esc(vscode)}" title="${t('Open in VS Code')}">${esc(p.file)}:${p.line}</a>
+        <button class="x" data-a="close" title="${t('Deselect (Esc)')}">✕</button>
       </div>
-      ${textable ? `<div class="sec"><h4>Text</h4><textarea data-text rows="2"></textarea>
-        <div class="hint">Enter to apply · or double-click the text on the page</div></div>` : ''}
-      <div class="sec"><h4>Typography</h4>
-        ${numField('fontSize', 'Size')}
-        <div class="row"><label>Weight</label><select data-k="fontWeight">
+      ${textable ? `<div class="sec"><h4>${t('Text')}</h4><textarea data-text rows="2"></textarea>
+        <div class="hint">${t('Enter to apply · or double-click the text on the page')}</div></div>` : ''}
+      <div class="sec"><h4>${t('Typography')}</h4>
+        ${numField('fontSize', t('Size'))}
+        <div class="row"><label>${t('Weight')}</label><select data-k="fontWeight">
           ${[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => `<option value="${w}">${w} ${({ 100: 'Thin', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 900: 'Black' })[w] || ''}</option>`).join('')}
         </select></div>
-        <div class="row"><label>Align</label><div class="seg" data-seg="textAlign">
+        <div class="row"><label>${t('Align')}</label><div class="seg" data-seg="textAlign">
           ${['left', 'center', 'right', 'justify'].map((a) => `<button data-v="${a}" title="${a}">${{ left: '⇤', center: '↔', right: '⇥', justify: '☰' }[a]}</button>`).join('')}
         </div></div>
-        ${colorField('color', 'Color')}
+        ${colorField('color', t('Color'))}
       </div>
-      <div class="sec"><h4>Box</h4>
-        ${colorField('backgroundColor', 'Fill')}
-        ${numField('padding', 'Padding')}
-        ${numField('margin', 'Margin')}
-        ${numField('borderRadius', 'Radius')}
-        ${numField('opacity', 'Opacity', '%', 5)}
+      <div class="sec"><h4>${t('Box')}</h4>
+        ${colorField('backgroundColor', t('Fill'))}
+        ${numField('padding', t('Padding'))}
+        ${numField('margin', t('Margin'))}
+        ${numField('borderRadius', t('Radius'))}
+        ${numField('opacity', t('Opacity'), '%', 5)}
         <div class="grid2">${numField('width', 'W').replace('<label>W</label>', '<label style="width:16px">W</label>')}${numField('height', 'H').replace('<label>H</label>', '<label style="width:16px">H</label>')}</div>
       </div>
-      ${attrs.length ? `<div class="sec"><h4>Attributes</h4>${attrs.map((a) => `<div class="row"><label>${a}</label><input type="text" data-attr="${a}"></div>`).join('')}</div>` : ''}
-      <div class="sec"><h4>Element</h4><div class="actions">
-        <button class="btn" data-a="parent" title="Select parent (↑ arrow)">Parent</button>
-        <button class="btn" data-a="up" title="Move up (Alt+↑)">↑ Move</button>
-        <button class="btn" data-a="down" title="Move down (Alt+↓)">↓ Move</button>
-        <button class="btn" data-a="duplicate" title="Duplicate (Ctrl/Cmd+D)">Duplicate</button>
-        <button class="btn danger" data-a="delete" title="Delete (Del)" style="grid-column: span 2">Delete</button>
+      ${attrs.length ? `<div class="sec"><h4>${t('Attributes')}</h4>${attrs.map((a) => `<div class="row"><label>${a}</label><input type="text" data-attr="${a}"></div>`).join('')}</div>` : ''}
+      <div class="sec"><h4>${t('Element')}</h4><div class="actions">
+        <button class="btn" data-a="parent" title="${t('Select parent (↑ arrow)')}">${t('Parent')}</button>
+        <button class="btn" data-a="up" title="${t('Move up (Alt+↑)')}">${t('↑ Move')}</button>
+        <button class="btn" data-a="down" title="${t('Move down (Alt+↓)')}">${t('↓ Move')}</button>
+        <button class="btn" data-a="duplicate" title="${t('Duplicate (Ctrl/Cmd+D)')}">${t('Duplicate')}</button>
+        <button class="btn danger" data-a="delete" title="${t('Delete (Del)')}" style="grid-column: span 2">${t('Delete')}</button>
       </div></div>
-      <div class="sec"><h4>✦ Ask AI</h4>
-        <textarea data-ai rows="2" placeholder="e.g. make this a gradient card with a soft shadow"></textarea>
-        <div class="ai-row"><button class="btn primary" data-a="ai">Apply with Claude</button></div>
-        <div class="hint">Cmd/Ctrl+Enter to send. Claude edits ${esc(shortFile(p.file))} for you.</div>
+      <div class="sec"><h4>${t('✦ Ask AI')}</h4>
+        <textarea data-ai rows="2" placeholder="${t('e.g. make this a gradient card with a soft shadow')}"></textarea>
+        <div class="ai-row"><button class="btn primary" data-a="ai">${t('Apply with AI')}</button></div>
+        <div class="hint">${t('Cmd/Ctrl+Enter to send. The AI edits {f} for you.', { f: `<span dir="ltr">${esc(shortFile(p.file))}</span>` })}</div>
       </div>`;
     panel.hidden = false;
     refreshPanelValues(true);
@@ -476,7 +645,7 @@
       if (inp.type === 'color') inp.value = v || '#ffffff';
       else if (inp.dataset.color !== undefined) inp.value = v || '';
       else inp.value = v === '' ? '' : v;
-      if (inp.type === 'number' && v === '') inp.placeholder = 'mixed';
+      if (inp.type === 'number' && v === '') inp.placeholder = t('mixed');
     });
     panel.querySelectorAll('[data-seg]').forEach((seg) => {
       seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === vals[seg.dataset.seg]));
@@ -631,18 +800,18 @@
     if (!s || !prompt) return ta?.focus();
     const btn = panel.querySelector('[data-a="ai"]');
     btn.disabled = true;
-    btn.innerHTML = '<span class="spin"></span> Claude is editing…';
+    btn.innerHTML = `<span class="spin"></span> ${t('AI is editing…')}`;
     const vals = readProps(s.el);
     const dom = { tag: tagName(s.el), text: s.el.textContent.trim().slice(0, 200), computed: vals, html: s.el.outerHTML.replace(/ data-tactile="[^"]*"/g, '').slice(0, 1500) };
     const res = await run('Done', () =>
-      api('/api/ai', { loc: s.loc, prompt, dom }).catch((e) => {
-        if (/Tactile settings/.test(e.message)) openSettings('Claude needs an API key first.');
+      api('/api/ai', { loc: s.loc, prompt, dom, lang: LANG }).catch((e) => {
+        if (/Tactile settings/.test(e.message)) openSettings('The AI needs an API key first.');
         throw e;
       }),
     );
     if (btn.isConnected) {
       btn.disabled = false;
-      btn.textContent = 'Apply with Claude';
+      btn.textContent = t('Apply with AI');
     }
     if (res && ta.isConnected) ta.value = '';
   }

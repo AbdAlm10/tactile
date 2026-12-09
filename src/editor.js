@@ -377,7 +377,8 @@ export class Editor {
 
   opDelete(code, abs, line, col) {
     const { el, parent } = this.locate(code, abs, line, col);
-    this.requireJsxParent(parent, 'delete');
+    // Component root or inside an expression (cond && <x/>, map(), ternary): render nothing instead.
+    if (!isJsxParent(parent)) return splice(code, el.start, el.end, 'null');
     let s = el.start;
     let e = el.end;
     let ls = s;

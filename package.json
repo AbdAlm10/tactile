@@ -1,6 +1,6 @@
 {
   "name": "tactile-dev",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Design any web app by clicking it (React, Next.js, Vue, Svelte, HTML, React Native via Expo). Every visual edit is written straight back to your source code.",
   "type": "module",
   "license": "MIT",
