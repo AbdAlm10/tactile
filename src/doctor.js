@@ -72,7 +72,8 @@ export async function doctor({ cwd = process.cwd(), url, port = DEFAULT_PORT } =
   }
 
   // 3. The page
-  const candidates = url ? [url] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:8081', 'http://localhost:4321', 'http://localhost:5500'];
+  const devPort = (pkg?.scripts?.dev || '').match(/(?:-p|--port)[ =](\d+)/)?.[1];
+  const candidates = url ? [url] : [...(devPort ? [`http://localhost:${devPort}`] : []), 'http://localhost:3000', 'http://localhost:5173', 'http://localhost:8081', 'http://localhost:4321', 'http://localhost:5500'];
   let page = null;
   for (const u of candidates) {
     const r = await get(u, { accept: 'text/html' });
