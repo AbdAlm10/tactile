@@ -12,7 +12,23 @@ export const PROVIDERS = {
   xai: { name: 'Grok', base: 'https://api.x.ai/v1' },
   deepseek: { name: 'DeepSeek', base: 'https://api.deepseek.com/v1' },
   mistral: { name: 'Mistral', base: 'https://api.mistral.ai/v1' },
+  // Any OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM, LocalAI, Jan, your own…
+  custom: { name: 'Local AI' },
 };
+
+// Where local AI servers usually listen. Probed when a key is not accepted by the cloud providers.
+export const LOCAL_SERVERS = [
+  'http://127.0.0.1:11434/v1', // Ollama
+  'http://127.0.0.1:1234/v1', // LM Studio
+  'http://127.0.0.1:8080/v1', // llama.cpp server, LocalAI
+  'http://127.0.0.1:8000/v1', // vLLM
+  'http://127.0.0.1:1337/v1', // Jan
+  'http://127.0.0.1:5000/v1', // text-generation-webui
+  'http://127.0.0.1:4000/v1', // LiteLLM
+];
+
+const baseOf = (provider, baseURL) => (provider === 'custom' ? baseURL : PROVIDERS[provider].base);
+const authHeaders = (key) => (key ? { authorization: `Bearer ${key}` } : {});
 
 export const ENV_KEYS = [
   ['ANTHROPIC_API_KEY', 'anthropic'],
@@ -60,7 +76,7 @@ async function request(url, init) {
   return json;
 }
 
-async function listModels(provider, key) {
+async function listModels(provider, key, baseURL) {
   if (provider === 'anthropic') {
     try {
       const page = await new Anthropic({ apiKey: key }).models.list({ limit: 100 });
@@ -74,8 +90,8 @@ async function listModels(provider, key) {
     const json = await request(`${PROVIDERS.gemini.base}/models?pageSize=200&key=${encodeURIComponent(key)}`, { timeout: 15000 });
     return (json.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent')).map((m) => m.name.replace(/^models\//, ''));
   }
-  const json = await request(`${PROVIDERS[provider].base}/models`, { headers: { authorization: `Bearer ${key}` }, timeout: 15000 });
-  return (json.data || []).map((m) => m.id);
+  const json = await request(`${baseOf(provider, baseURL)}/models`, { headers: authHeaders(key), timeout: 15000 });
+  return (json?.data || json?.models || []).map((m) => m?.id || m?.name).filter(Boolean);
 }
 
 const version = (id, re) => {
@@ -103,36 +119,87 @@ export function chooseModel(provider, ids) {
     xai: () => first(/^grok-(\d+(?:\.\d+)?)$/, /^grok-(\d+(?:\.\d+)?)(?!.*(image|vision))/),
     deepseek: () => first('deepseek-chat'),
     mistral: () => first('mistral-large-latest', 'mistral-medium-latest'),
+    custom: () => ids.find((id) => !/embed|whisper|tts|rerank|vision-only|guard/i.test(id)),
   };
   return picks[provider]() || ids[0];
 }
 
 const modelCache = new Map();
-export async function pickModel(provider, key) {
-  const k = provider + key;
-  if (!modelCache.has(k)) modelCache.set(k, chooseModel(provider, await listModels(provider, key)));
+export async function pickModel(provider, key, baseURL) {
+  const k = provider + key + (baseURL || '');
+  if (!modelCache.has(k)) {
+    const ids = await listModels(provider, key, baseURL);
+    if (!ids.length) throw new UserError('The AI server has no models. Load or download a model first.');
+    modelCache.set(k, chooseModel(provider, ids));
+  }
   return modelCache.get(k);
 }
 
-/** Finds which provider accepts this key. Returns { provider, model }. */
-export async function detectProvider(key) {
+/** Accepts http://host:port, …/v1 or …/v1/chat/completions and finds the API root. */
+async function findLocalBase(url, key) {
+  const clean = url.trim().replace(/\/+$/, '').replace(/\/(chat\/completions|models)$/, '');
+  const tries = /\/v\d+$/.test(clean) ? [clean] : [`${clean}/v1`, clean];
+  let rejected = false;
+  for (const base of tries) {
+    try {
+      const ids = await listModels('custom', key, base);
+      return { base, ids };
+    } catch (err) {
+      if (err instanceof Rejected) rejected = true;
+    }
+  }
+  if (rejected) throw new Rejected('local');
+  return null;
+}
+
+/**
+ * Finds which provider accepts this key. Returns { provider, model, baseURL? }.
+ * With `baseURL` only that server is tried (key optional). Otherwise cloud providers are
+ * tried by key format, then local AI servers on this machine.
+ */
+export async function detectProvider(key, baseURL) {
+  if (baseURL) {
+    if (!/^https?:\/\/[^\s]+$/i.test(baseURL.trim())) throw new UserError('The server address must start with http:// or https://');
+    let found;
+    try {
+      found = await findLocalBase(baseURL, key);
+    } catch {
+      throw new UserError('The AI server rejected this key. Check it and try again.');
+    }
+    if (!found) throw new UserError(`Could not reach an AI server at ${baseURL}. Is it running?`);
+    if (!found.ids.length) throw new UserError('The AI server has no models. Load or download a model first.');
+    const model = chooseModel('custom', found.ids);
+    modelCache.set('custom' + key + found.base, model);
+    return { provider: 'custom', model, baseURL: found.base };
+  }
   const tried = [];
-  for (const provider of candidates(key)) {
+  let netError = null;
+  if (key) for (const provider of candidates(key)) {
     try {
       const ids = await listModels(provider, key);
       const model = chooseModel(provider, ids);
       modelCache.set(provider + key, model);
       return { provider, model };
     } catch (err) {
-      if (!(err instanceof Rejected)) throw err;
+      // Rejected, or unreachable (offline, firewall): try the next one, local servers last.
+      if (!(err instanceof Rejected)) netError = err;
       tried.push(PROVIDERS[provider].name);
     }
   }
-  throw new UserError(`This API key was rejected (tried ${tried.join(', ')}). Check it and try again.`);
+  // Not a cloud key: look for a local AI server on this machine.
+  const local = await Promise.all(LOCAL_SERVERS.map((b) => listModels('custom', key, b).then((ids) => ({ b, ids }), () => null)));
+  const hit = local.find((x) => x && x.ids.length);
+  if (hit) {
+    const model = chooseModel('custom', hit.ids);
+    modelCache.set('custom' + key + hit.b, model);
+    return { provider: 'custom', model, baseURL: hit.b };
+  }
+  if (netError && tried.length === candidates(key).length && !local.some(Boolean)) throw netError;
+  throw new UserError(`This API key was rejected (tried ${[...tried, 'local AI servers'].join(', ')}). If your AI runs on your own server, enter its address in "Server address".`);
 }
 
 /** Sends one request and returns the model's text answer. */
-export async function complete({ provider, key, model, system, user, schema }) {
+export async function complete({ provider, key, model, system, user, schema, baseURL }) {
   try {
     if (provider === 'anthropic') return await completeAnthropic({ key, model, system, user, schema });
     if (provider === 'gemini') {
@@ -150,9 +217,11 @@ export async function complete({ provider, key, model, system, user, schema }) {
       return (cand.content?.parts || []).map((p) => p.text || '').join('');
     }
     const send = (format) =>
-      request(`${PROVIDERS[provider].base}/chat/completions`, {
+      request(`${baseOf(provider, baseURL)}/chat/completions`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        // Local models can be slow.
+        timeout: provider === 'custom' ? 900000 : 180000,
+        headers: { 'content-type': 'application/json', ...authHeaders(key) },
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: system }, { role: 'user', content: user }],

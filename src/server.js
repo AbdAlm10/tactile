@@ -105,15 +105,16 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
           break;
         case '/api/settings': {
           const next = {};
-          if (body.clearKey) Object.assign(next, { apiKey: null, provider: null, model: null });
-          if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
-            const key = body.apiKey.trim();
-            if (!/^[\w.:-]{16,300}$/.test(key)) throw new UserError('That does not look like an API key.');
-            const { provider, model } = await verifyKey(key);
-            Object.assign(next, { apiKey: key, provider, model });
+          if (body.clearKey) Object.assign(next, { apiKey: null, provider: null, model: null, baseURL: null });
+          const key = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+          const baseURL = typeof body.baseURL === 'string' ? body.baseURL.trim() : '';
+          if (key || baseURL) {
+            if (key && !/^[\x21-\x7e]{1,500}$/.test(key)) throw new UserError('That does not look like an API key.');
+            const found = await verifyKey(key, baseURL);
+            Object.assign(next, { apiKey: key || null, provider: found.provider, model: found.model, baseURL: found.baseURL || null });
           }
           saveConfig(next);
-          result = { ...settingsView(), message: next.apiKey ? `Connected to ${PROVIDERS[next.provider].name} · ${next.model}` : 'Settings saved' };
+          result = { ...settingsView(), message: next.provider ? `Connected to ${PROVIDERS[next.provider].name} · ${next.model}` : 'Settings saved' };
           break;
         }
         case '/api/undo':
@@ -172,11 +173,12 @@ function settingsView() {
   const cfg = loadConfig();
   const cred = activeCredentials();
   return {
-    hasKey: Boolean(cfg.apiKey),
+    hasKey: Boolean(cfg.apiKey || cfg.baseURL),
+    baseURL: cfg.baseURL || '',
     keyHint: keyHint(cfg.apiKey),
     provider: cred ? PROVIDERS[cred.provider].name : null,
     model: cred?.model || null,
-    fromEnv: Boolean(cred && !cfg.apiKey),
+    fromEnv: Boolean(cred && !cfg.apiKey && !cfg.baseURL),
     ai: detectAiMode(),
     aiLabel: aiLabel(),
   };

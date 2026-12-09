@@ -9,7 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
-  const VERSION = '0.4.1'; // kept equal to package.json by a test
+  const VERSION = '0.5.0'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -25,6 +25,10 @@
     'Click any element to edit it · double-click text to rewrite it · Esc to exit': 'اضغط على أي عنصر لتعديله · اضغط مرتين على النص لتغييره · Esc للخروج',
     '✦ Settings': '✦ الإعدادات',
     'Language': 'اللغة',
+    'Server address (only for a local or self-hosted AI)': 'عنوان الخادم (فقط لذكاء اصطناعي محلي أو على خادمك)',
+    'The server address must start with http:// or https://': 'عنوان الخادم يجب أن يبدأ بـ http:// أو https://',
+    'The AI server rejected this key. Check it and try again.': 'خادم الذكاء الاصطناعي رفض هذا المفتاح. تحقق منه وحاول مجدداً.',
+    'The AI server has no models. Load or download a model first.': 'لا يوجد نماذج على خادم الذكاء الاصطناعي. حمّل نموذجاً أولاً.',
     'Theme': 'المظهر',
     'Dark': 'داكن',
     'Light': 'فاتح',
@@ -134,7 +138,8 @@
     [/^AI API error (\d+): (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي ($1): $2'],
     [/^AI API error: (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي: $1'],
     [/^Could not reach (.+?): (.+)$/s, 'تعذّر الوصول إلى $1: $2'],
-    [/^This API key was rejected \(tried (.+)\)\. Check it and try again\.$/, 'تم رفض المفتاح (جرّبت: $1). تحقق منه وحاول مجدداً.'],
+    [/^This API key was rejected \(tried (.+)\)\. If your AI runs on your own server, enter its address in "Server address"\.$/, (m, x) => `تم رفض المفتاح (جرّبت: ${x.replace('local AI servers', 'الخوادم المحلية')}). إذا كان الذكاء الاصطناعي على خادمك الخاص، اكتب عنوانه في «عنوان الخادم».`],
+    [/^Could not reach an AI server at (.+)\. Is it running\?$/, 'تعذّر الوصول إلى خادم ذكاء اصطناعي على $1. هل هو شغّال؟'],
     [/^Connected to (.+)$/, 'تم الاتصال بـ $1'],
     [/^The AI declined this request \((.+)\)\.$/, 'الذكاء الاصطناعي رفض هذا الطلب ($1).'],
     [/^Could not start Claude Code: (.+)$/s, 'تعذّر تشغيل Claude Code: $1'],
@@ -423,6 +428,7 @@
             : t('No key saved yet.')
       }</div>
       <label class="field"><span>${cfg.hasKey ? t('Replace key') : t('API key')}</span><input type="password" dir="ltr" data-s="key" placeholder="sk-…  /  AIza…  /  gsk_…" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>${t('Server address (only for a local or self-hosted AI)')}</span><input type="text" dir="ltr" data-s="base" value="${esc(cfg.baseURL || '')}" placeholder="http://localhost:11434/v1" autocomplete="off" spellcheck="false"></label>
       <div class="btns">
         <button class="btn primary" data-s="save">${t('Save')}</button>
         ${cfg.hasKey ? `<button class="btn danger" data-s="remove">${t('Remove key')}</button>` : ''}
@@ -456,8 +462,9 @@
     if (a === 'close') settingsEl.hidden = true;
     if (a === 'save') {
       const key = settingsEl.querySelector('[data-s="key"]').value.trim();
-      if (!key) return settingsEl.querySelector('[data-s="key"]').focus();
-      saveSettings({ apiKey: key });
+      const baseURL = settingsEl.querySelector('[data-s="base"]').value.trim();
+      if (!key && !baseURL) return settingsEl.querySelector('[data-s="key"]').focus();
+      saveSettings({ apiKey: key, baseURL });
     }
     if (a === 'remove') saveSettings({ clearKey: true });
   });
@@ -489,7 +496,7 @@
   });
   settingsEl.addEventListener('keydown', (e) => {
     e.stopPropagation();
-    if (e.key === 'Enter' && e.target.dataset.s === 'key') settingsEl.querySelector('[data-s="save"]').click();
+    if (e.key === 'Enter' && (e.target.dataset.s === 'key' || e.target.dataset.s === 'base')) settingsEl.querySelector('[data-s="save"]').click();
     if (e.key === 'Escape') settingsEl.hidden = true;
   });
 

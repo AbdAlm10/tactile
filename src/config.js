@@ -24,5 +24,6 @@ export function saveConfig(next) {
 }
 
 export function keyHint(key) {
-  return key ? `${key.slice(0, 7)}…${key.slice(-4)}` : '';
+  if (!key) return '';
+  return key.length < 20 ? '••••' : `${key.slice(0, 7)}…${key.slice(-4)}`;
 }

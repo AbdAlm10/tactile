@@ -11,14 +11,14 @@ import { PROVIDERS, ENV_KEYS, detectProvider, pickModel, complete } from './prov
 /** The key to use: the one saved in settings, else the first provider env var found. */
 export function activeCredentials() {
   const cfg = loadConfig();
-  if (cfg.apiKey) return { provider: cfg.provider || 'anthropic', key: cfg.apiKey, model: cfg.model };
+  if (cfg.apiKey || cfg.baseURL) return { provider: cfg.provider || 'anthropic', key: cfg.apiKey || '', model: cfg.model, baseURL: cfg.baseURL };
   for (const [name, provider] of ENV_KEYS) if (process.env[name]) return { provider, key: process.env[name], model: process.env.TACTILE_MODEL };
   return null;
 }
 
 /** Detects the provider of a key and the best model it can use. Throws a UserError if no provider accepts it. */
-export async function verifyKey(apiKey) {
-  return detectProvider(apiKey);
+export async function verifyKey(apiKey, baseURL) {
+  return detectProvider(apiKey, baseURL);
 }
 
 export function detectAiMode() {
@@ -89,7 +89,7 @@ export async function runAi(editor, req) {
 async function runApi(editor, ctx, req) {
   const cred = activeCredentials();
   if (!cred) throw new UserError('No AI key found. Add your API key in Tactile settings (⚙ in the bottom bar).');
-  const model = cred.model || (await pickModel(cred.provider, cred.key));
+  const model = cred.model || (await pickModel(cred.provider, cred.key, cred.baseURL));
   const text = await complete({ ...cred, model, system: SYSTEM, user: buildPrompt(ctx, req), schema: SCHEMA });
   let out;
   try {

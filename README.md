@@ -53,7 +53,9 @@ Plain edits are instant and need no AI and no internet. Only **Ask AI** uses an 
 
 ## AI setup
 
-Click **⚙** in Tactile's bottom bar and paste an API key from any supported provider: **OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, xAI Grok, DeepSeek or Mistral**. Tactile detects the provider from the key and picks that provider's strongest model automatically. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
+Click **⚙** in Tactile's bottom bar and paste an API key from any supported provider: **OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, xAI Grok, DeepSeek or Mistral**. Tactile detects the provider from the key and picks that provider's strongest model automatically.
+
+**Local or self-hosted AI** (Ollama, LM Studio, llama.cpp, vLLM, LocalAI, Jan, LiteLLM or any OpenAI-compatible server): Tactile finds a server running on the usual ports by itself. On another address, fill in **Server address** (e.g. `http://localhost:11434/v1`); the key is optional then. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
 
 The same ⚙ window switches the interface language (English / العربية), error messages included.
 
