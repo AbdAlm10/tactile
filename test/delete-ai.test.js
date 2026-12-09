@@ -61,3 +61,14 @@ test('overlay version matches package.json', () => {
   const overlay = fs.readFileSync(new URL('../overlay/overlay.js', import.meta.url), 'utf8');
   assert.equal(/const VERSION = '([^']+)'/.exec(overlay)[1], pkg.version);
 });
+
+test('icons: size prop and size-* classes', async () => {
+  const code = `import { Bell } from 'lucide-react';\nexport const A = () => <div><Bell size={16} /><Bell className="size-4 text-red-500" /></div>;\n`;
+  const { editor, read } = setup(code);
+  fs.writeFileSync(path.join(path.dirname(editor.root + '/x'), 'package.json'), JSON.stringify({ dependencies: { tailwindcss: '4' } }));
+  const ed = new Editor(editor.root);
+  await ed.apply({ op: 'style', loc: at(code, '<Bell size'), props: { width: '24px', height: '24px' } });
+  assert.match(read(), /<Bell size=\{24\} \/>/);
+  await ed.apply({ op: 'style', loc: at(read(), '<Bell className'), props: { width: '20px', height: '20px' } });
+  assert.match(read(), /className="text-red-500 w-\[20px\] h-\[20px\]"/);
+});

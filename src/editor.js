@@ -265,8 +265,20 @@ export class Editor {
   // ---------- style ----------
 
   opStyle(code, abs, line, col, props) {
-    const entries = Object.entries(props).map(([k, v]) => [camel(k), v === undefined ? null : v]);
+    let entries = Object.entries(props).map(([k, v]) => [camel(k), v === undefined ? null : v]);
     if (!entries.length) throw new UserError('No style changes');
+    // Icon components (lucide, react-icons, heroicons…) take a size prop: change that.
+    const w = props.width;
+    if (w && w === props.height && !isMarkupFile(abs)) {
+      const { el } = this.locate(code, abs, line, col);
+      const attr = el.openingElement.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'size');
+      const v = attr && (attr.value?.type === 'JSXExpressionContainer' ? attr.value.expression : attr.value);
+      if (v && (v.type === 'NumericLiteral' || (v.type === 'StringLiteral' && /^\d+(\.\d+)?(px)?$/.test(v.value)))) {
+        code = splice(code, attr.value.start, attr.value.end, `{${parseFloat(w)}}`);
+        entries = entries.filter(([k]) => k !== 'width' && k !== 'height');
+        if (!entries.length) return { code, strategy: 'size-prop' };
+      }
+    }
     const twProps = {};
     const styleProps = {};
     let strategy = 'style';

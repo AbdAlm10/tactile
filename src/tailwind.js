@@ -60,6 +60,13 @@ export function canHandle(prop) {
  */
 export function applyTailwind(classList, props) {
   let tokens = classList.split(/\s+/).filter(Boolean);
+  // size-4 sets width and height; split it so one of them can change on its own.
+  if ('width' in props || 'height' in props) {
+    tokens = tokens.flatMap((t) => {
+      const m = /^(!?)size-(.+)$/.exec(t);
+      return m ? [`${m[1]}w-${m[2]}`, `${m[1]}h-${m[2]}`] : [t];
+    });
+  }
   for (const [prop, value] of Object.entries(props)) {
     const g = GROUPS[prop];
     if (!g) continue;

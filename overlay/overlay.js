@@ -9,7 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
-  const VERSION = '0.4.0'; // kept equal to package.json by a test
+  const VERSION = '0.4.1'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -608,7 +608,7 @@
       return v.every((x) => x === v[0]) ? v[0] : '';
     };
     return {
-      fontSize: parseFloat(cs.fontSize),
+      fontSize: isIcon(el) ? Math.round(el.getBoundingClientRect().width) : parseFloat(cs.fontSize),
       fontWeight: String(Math.round(parseFloat(cs.fontWeight) / 100) * 100),
       textAlign: cs.textAlign === 'start' ? 'left' : cs.textAlign,
       color: toHex(cs.color),
@@ -742,9 +742,16 @@
   // Style edits are batched per element so dragging a value does not spam the disk.
   let pendingStyle = null;
   let styleTimer = 0;
+  const isIcon = (el) => el && (el.tagName.toLowerCase() === 'svg' || (el.tagName.toLowerCase() === 'img' && /\.svg(\?|$)/.test(el.getAttribute('src') || '')));
   function queueStyle(key, raw) {
     const s = state.sel;
     if (!s) return;
+    // Icons have no font size: "Size" scales them (width and height together).
+    if (key === 'fontSize' && isIcon(s.el)) {
+      queueStyle('width', raw);
+      queueStyle('height', raw);
+      return;
+    }
     const value = cssValue(key, raw);
     preview(s.loc, key, value);
     if (!pendingStyle || pendingStyle.loc !== s.loc) {
