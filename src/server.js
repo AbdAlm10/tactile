@@ -62,6 +62,7 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
       res.end(JSON.stringify(body));
     };
 
+    if (url.pathname === '/health') return send(200, { tactile: true, version: VERSION, root });
     if (!url.pathname.startsWith('/api/')) return send(404, { error: 'Not found' });
     const given = req.headers['x-tactile-token'];
     if (given !== token && given !== getToken(root)) return send(401, { error: 'Tactile token mismatch. Stop the dev server, start it again and reload the page.' });
@@ -69,6 +70,14 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
     try {
       if (req.method === 'GET' && url.pathname === '/api/info') {
         return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/check') {
+        // Dry run used by `tactile doctor`: can this element be found in the source?
+        const { abs, line, col } = editor.resolve(url.searchParams.get('loc'));
+        const code = fs.readFileSync(abs, 'utf8');
+        const { isMarkupFile } = await import('./markup.js');
+        (isMarkupFile(abs) ? editor.markup : editor).locate(code, abs, line, col);
+        return send(200, { ok: true, file: abs });
       }
       if (req.method === 'GET' && url.pathname === '/api/settings') {
         return send(200, settingsView());

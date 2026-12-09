@@ -197,6 +197,7 @@
     dock.innerHTML = `
       <button class="main ${state.on ? 'on' : ''}" data-a="toggle" title="Toggle edit mode (Alt+T)"><span class="dot"></span>Tactile <kbd>Alt T</kbd></button>
       <button data-a="settings" title="AI settings (API key, model)">⚙</button>
+      ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(state.connError)}">⚠ Not connected</button>` : ''}
       ${state.on ? `<span class="sep"></span>
       <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
       <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
@@ -207,6 +208,7 @@
     if (a === 'toggle') setOn(!state.on);
     if (a === 'undo') undo();
     if (a === 'redo') redo();
+    if (a === 'conn') toast(`${state.connError} — run "npx tactile doctor" in your project folder for details.`, 'err');
     if (a === 'settings') settingsEl.hidden ? openSettings() : (settingsEl.hidden = true);
   });
 
@@ -891,9 +893,14 @@
   } catch {}
   api('/api/info')
     .then((info) => {
+      state.connError = null;
       state.info = info;
       renderDock();
       if (state.sel) renderPanel();
     })
-    .catch((e) => toast(`Tactile: ${e.message}`, 'err'));
+    .catch((e) => {
+      state.connError = /fetch/i.test(e.message) ? 'Cannot reach the Tactile server (port 7331)' : e.message;
+      renderDock();
+      toast(`Tactile: ${state.connError}`, 'err');
+    });
 })();

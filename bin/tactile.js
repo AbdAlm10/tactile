@@ -134,6 +134,12 @@ switch (cmd) {
   case 'init':
     init();
     break;
+  case 'doctor': {
+    const urlArg = args.find((a) => a.startsWith('--url='));
+    const { doctor } = await import('../src/doctor.js');
+    await doctor({ url: urlArg ? urlArg.slice(6) : undefined });
+    break;
+  }
   case 'serve': {
     const dir = args.find((a) => !a.startsWith('-')) || '.';
     const portArg = args.find((a) => a.startsWith('--port='));
@@ -156,6 +162,7 @@ switch (cmd) {
     npx tactile init            set up Tactile (Vite, Next.js, Expo / React Native)
     npx tactile init --no-install
     npx tactile serve [folder]  plain HTML/CSS sites: serve with the editor + live reload
+    npx tactile doctor          something not working? run while the dev server runs
 
   ${c.b('Then')}
     run your dev server and press Alt+T in the browser.

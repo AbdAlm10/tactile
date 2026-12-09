@@ -103,6 +103,10 @@ Production builds are not touched: nothing is added when `NODE_ENV=production`.
 
 The server only listens on `127.0.0.1`, rejects foreign `Host` headers (DNS rebinding) and non-localhost origins, and requires a random per-project token that is written only into your own dev pages. It refuses paths outside your project.
 
+## Troubleshooting
+
+Run `npx tactile doctor` in your project folder while the dev server is running. It checks the setup, the server, the token, the page and the source lookup, and tells you what to fix.
+
 ## Limits (for now)
 
 - Elements rendered from a list share one source line, so a style edit applies to every item (the panel shows `×N`).
