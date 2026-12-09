@@ -85,6 +85,16 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
       }
       if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
       const body = await readJson(req);
+      if (url.pathname === '/api/shutdown') {
+        // A newer Tactile for the same project is taking over this port.
+        send(200, { ok: true });
+        setImmediate(() => {
+          server.close();
+          server.closeAllConnections?.();
+          running = null;
+        });
+        return;
+      }
       let result;
       switch (url.pathname) {
         case '/api/edit':
@@ -123,22 +133,38 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
     }
   });
 
-  running = new Promise((resolve) => {
-    server.once('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        // Another dev-server process (e.g. Next.js workers) already runs it.
-        resolve({ port, token, root, shared: true });
-      } else {
+  const listen = () =>
+    new Promise((resolve) => {
+      server.once('error', (err) => resolve(err));
+      server.listen(port, '127.0.0.1', () => resolve(null));
+    });
+
+  running = (async () => {
+    for (let attempt = 0; ; attempt++) {
+      const err = await listen();
+      if (!err) break;
+      if (err.code !== 'EADDRINUSE') {
         console.error('[tactile] server error:', err.message);
-        resolve({ port, token, root, error: err });
+        return { port, token, root, error: err };
       }
-    });
-    server.listen(port, '127.0.0.1', () => {
-      server.unref();
-      if (!quiet) console.log(`\x1b[35m  ✦ Tactile\x1b[0m ready — open your app and press \x1b[1mAlt+T\x1b[0m (or click the Tactile pill) to start editing`);
-      resolve({ port, token, root, server });
-    });
-  });
+      // Another process already serves this port. Share it when it is the same Tactile
+      // (e.g. Next.js workers); replace it when it is an older copy left running for this project.
+      const other = await health(port);
+      const stale = other && other.version !== VERSION && path.resolve(other.root) === root;
+      if (stale && attempt >= 10) {
+        console.warn(`\x1b[33m  ⚠ Tactile:\x1b[0m an older copy (v${other.version}) is still running on port ${port} and edits go to it.\n    Stop all Node processes (Windows: taskkill /F /IM node.exe) and start the dev server again.`);
+      }
+      if (!stale || attempt >= 10) return { port, token, root, shared: true };
+      if (attempt === 0) {
+        await fetch(`http://127.0.0.1:${port}/api/shutdown`, { method: 'POST', headers: { 'x-tactile-token': token, host: `localhost:${port}` } }).catch(() => {});
+        if (!quiet) console.log(`\x1b[35m  ✦ Tactile\x1b[0m replacing an older copy (v${other.version}) still running on port ${port}`);
+      }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    server.unref();
+    if (!quiet) console.log(`\x1b[35m  ✦ Tactile\x1b[0m v${VERSION} ready — open your app and press \x1b[1mAlt+T\x1b[0m (or click the Tactile pill) to start editing`);
+    return { port, token, root, server };
+  })();
   return running;
 }
 
@@ -154,6 +180,16 @@ function settingsView() {
     ai: detectAiMode(),
     aiLabel: aiLabel(),
   };
+}
+
+async function health(port) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/health`, { headers: { host: `localhost:${port}` }, signal: AbortSignal.timeout(1500) });
+    const json = await res.json();
+    return json.tactile ? json : null;
+  } catch {
+    return null;
+  }
 }
 
 function readJson(req) {

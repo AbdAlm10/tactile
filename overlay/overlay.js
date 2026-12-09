@@ -9,6 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
+  const VERSION = '0.3.2'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -122,6 +123,7 @@
     [/^Redid: AI: (.+)$/, 'تمت إعادة تعديل الذكاء الاصطناعي: $1'],
     [/^Undid: (.+)$/, 'تم التراجع: $1'],
     [/^Redid: (.+)$/, 'تمت الإعادة: $1'],
+    [/^An older Tactile server \(v(.+)\) is still running\..*$/s, 'نسخة قديمة من خادم Tactile (v$1) لا تزال تعمل. أوقف كل عمليات Node (في ويندوز: taskkill /F /IM node.exe) ثم شغّل خادم التطوير من جديد.'],
     [/^Tactile server error \((\d+)\)$/, 'خطأ في خادم Tactile ($1)'],
     [/^AI API error (\d+): (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي ($1): $2'],
     [/^AI API error: (.+)$/s, 'خطأ من مزوّد الذكاء الاصطناعي: $1'],
@@ -1064,6 +1066,10 @@
     .then((info) => {
       state.connError = null;
       state.info = info;
+      if (info.version !== VERSION) {
+        state.connError = `An older Tactile server (v${info.version}) is still running. Stop all Node processes (Windows: taskkill /F /IM node.exe), then start the dev server again.`;
+        toast(state.connError, 'err');
+      }
       renderDock();
       if (state.sel) renderPanel();
     })

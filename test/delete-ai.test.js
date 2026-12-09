@@ -55,3 +55,9 @@ test('duplicate and move work on roots and inside expressions', async () => {
   await editor.apply({ op: 'duplicate', loc: at(read(), '<b>') });
   assert.match(read(), /open && <><b>x<\/b><b>x<\/b><\/>/);
 });
+
+test('overlay version matches package.json', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const overlay = fs.readFileSync(new URL('../overlay/overlay.js', import.meta.url), 'utf8');
+  assert.equal(/const VERSION = '([^']+)'/.exec(overlay)[1], pkg.version);
+});
