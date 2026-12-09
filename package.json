@@ -1,0 +1,46 @@
+{
+  "name": "tactile-dev",
+  "version": "0.1.0",
+  "description": "Design your React app by clicking it. Every visual edit is written straight back to your source code.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "tactile": "./bin/tactile.js"
+  },
+  "exports": {
+    "./vite": "./src/vite.js",
+    "./next": {
+      "import": "./src/next.mjs",
+      "require": "./src/next.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "overlay",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "keywords": [
+    "visual-editing",
+    "react",
+    "vite",
+    "nextjs",
+    "tailwind",
+    "design",
+    "devtools",
+    "claude",
+    "ai"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@babel/parser": "^7.29.0",
+    "magic-string": "^1.4.5"
+  }
+}
