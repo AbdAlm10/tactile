@@ -285,9 +285,12 @@
 
   // ---------------- selection ----------------
   function select(el) {
+    // Commit a half-typed panel field to the element it belongs to before switching.
+    if (root.activeElement && root.activeElement.blur) root.activeElement.blur();
     stopTextEdit(true);
     flushStyle();
     if (!el) {
+      sessionStorage.removeItem('tactile:sel');
       state.sel = null;
       panel.hidden = true;
       help.hidden = !state.on;
@@ -296,6 +299,7 @@
     }
     const loc = locOf(el);
     state.sel = { loc, index: Math.max(0, instances(loc).indexOf(el)), el };
+    sessionStorage.setItem('tactile:sel', JSON.stringify({ loc, index: state.sel.index }));
     help.hidden = true;
     renderPanel();
     draw();
@@ -871,6 +875,20 @@
 
   renderDock();
   setOn(state.on);
+  // Re-select what you were editing after a full page reload.
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('tactile:sel') || 'null');
+    if (saved && state.on) {
+      let tries = 0;
+      const t = setInterval(() => {
+        const list = instances(saved.loc);
+        if (list.length || ++tries > 40) {
+          clearInterval(t);
+          if (list.length && !state.sel) select(list[saved.index] || list[0]);
+        }
+      }, 100);
+    }
+  } catch {}
   api('/api/info')
     .then((info) => {
       state.info = info;

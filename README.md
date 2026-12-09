@@ -2,7 +2,7 @@
 
 # ✦ Tactile
 
-**Design your React app by clicking it. Every change is written straight back into your source code.**
+**Design your app by clicking it. Every change is written straight back into your source code.**
 
 ![Tactile editing a page](docs/screenshot.png)
 
@@ -21,7 +21,17 @@ npx tactile init --no-install
 
 Then run your dev server as usual (`npm run dev`), open the app and press **Alt+T**.
 
-Supports **Vite + React** and **Next.js** (App and Pages Router, Turbopack and webpack). Works with **Tailwind** (v3 and v4) and plain styles.
+## Works with
+
+| Stack | Setup |
+| --- | --- |
+| **Next.js** (App & Pages Router, Turbopack & webpack, Next 13+) | `npx tactile init` |
+| **Vite**: React, Vue, Svelte, Solid, Preact, plain HTML | `npx tactile init` |
+| **SvelteKit**, Astro, Remix and other Vite-based SSR frameworks | add `tactile()` to Vite plugins |
+| **React Native / Expo** (edit in the web build, changes apply to iOS/Android too) | `npx tactile init`, then `npx expo start` and press `w` |
+| **Plain HTML/CSS sites** (no build tool) | `npx tactile serve` |
+
+Styles are written the way your project already writes them: **Tailwind** classes (v3/v4, also inside `cn()`/`clsx()`), `style={{}}` in JSX, `style="..."` in HTML/Vue/Svelte, and `[styles.x, { ... }]` with unitless numbers in React Native.
 
 ## What you can do
 
@@ -69,9 +79,20 @@ import { withTactile } from 'tactile-dev/next'
 export default withTactile(nextConfig)
 ```
 
+**Expo / React Native** (`metro.config.js`):
+
+```js
+const { getDefaultConfig } = require('expo/metro-config')
+const { withTactile } = require('tactile-dev/metro')
+
+module.exports = withTactile(getDefaultConfig(__dirname))
+```
+
+Editing happens in the web build (needs `react-native-web`, which Expo includes). The edits go to your React Native source, so the iOS and Android apps update too.
+
 ## How it works
 
-1. **At build time (dev only)** a small Babel-parser pass adds `data-tactile="src/App.tsx:12:4"` to every HTML element in your JSX, so every DOM node knows where it came from.
+1. **At build time (dev only)** Tactile adds `data-tactile="src/App.tsx:12:4"` to every element: JSX via the Babel parser, Vue/Svelte/HTML via a small offset-preserving template parser, React Native components via `dataSet`. Every DOM node knows where it came from.
 2. **In the browser** an overlay (isolated in a shadow DOM) lets you hover, select and edit. Changes are previewed instantly.
 3. **A local server** (`127.0.0.1:7331`) receives the edit, parses the file, finds that exact element and changes only the characters it needs. The rest of the file stays byte-for-byte the same, so your diffs stay clean.
 4. Your dev server's hot reload shows the real result.

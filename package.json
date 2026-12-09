@@ -1,7 +1,7 @@
 {
   "name": "tactile-dev",
   "version": "0.1.0",
-  "description": "Design your React app by clicking it. Every visual edit is written straight back to your source code.",
+  "description": "Design any web app by clicking it (React, Next.js, Vue, Svelte, HTML, React Native via Expo). Every visual edit is written straight back to your source code.",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -13,7 +13,8 @@
       "import": "./src/next.mjs",
       "require": "./src/next.cjs"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./metro": "./src/metro.cjs"
   },
   "files": [
     "bin",
@@ -34,7 +35,11 @@
     "design",
     "devtools",
     "claude",
-    "ai"
+    "ai",
+    "vue",
+    "svelte",
+    "react-native",
+    "expo"
   ],
   "engines": {
     "node": ">=18.17"

@@ -50,16 +50,50 @@ function patchNext(file) {
   return 'patched';
 }
 
+function patchMetro(file) {
+  if (!file) {
+    fs.writeFileSync(path.join(cwd, 'metro.config.js'), `const { getDefaultConfig } = require('expo/metro-config');\nconst { withTactile } = require('tactile-dev/metro');\n\nmodule.exports = withTactile(getDefaultConfig(__dirname));\n`);
+    return 'created';
+  }
+  let src = fs.readFileSync(file, 'utf8');
+  if (src.includes('tactile-dev/metro')) return 'already set up';
+  const m = /module\.exports\s*=\s*([\s\S]*?);?\s*$/.exec(src);
+  if (!m) throw new Error('Could not find "module.exports" in metro config');
+  src = src.slice(0, m.index) + `module.exports = withTactile(${m[1].trim().replace(/;$/, '')});\n`;
+  fs.writeFileSync(file, `const { withTactile } = require('tactile-dev/metro');\n` + src);
+  return 'patched';
+}
+
+function readPkg() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function init() {
   console.log(`\n  ${c.p('✦ Tactile')} ${c.d('v' + pkg.version)} — design your app by clicking it\n`);
-  if (!fs.existsSync(path.join(cwd, 'package.json'))) {
+  const pkgJson = readPkg();
+  if (!pkgJson) {
+    if (fs.existsSync(path.join(cwd, 'index.html'))) {
+      console.log(`  This looks like a plain HTML site. No setup needed, just run:\n\n    ${c.b('npx tactile serve')}\n`);
+      return;
+    }
     console.error('  No package.json here. Run this inside your project folder.');
     process.exit(1);
   }
+  const deps = { ...pkgJson.dependencies, ...pkgJson.devDependencies };
   const vite = find(['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs']);
   const next = find(['next.config.ts', 'next.config.mjs', 'next.config.js', 'next.config.mts', 'next.config.cjs']);
-  if (!vite && !next) {
-    console.error('  Could not find a vite.config or next.config file. Tactile supports Vite and Next.js projects.');
+  const metro = find(['metro.config.js', 'metro.config.cjs']);
+  const expo = Boolean(deps.expo || deps['react-native'] || metro);
+  if (!vite && !next && !expo) {
+    if (fs.existsSync(path.join(cwd, 'index.html'))) {
+      console.log(`  No bundler found. For a plain HTML site run:\n\n    ${c.b('npx tactile serve')}\n`);
+      return;
+    }
+    console.error('  Could not find a Vite, Next.js or Expo/React Native setup here.');
     process.exit(1);
   }
 
@@ -73,18 +107,18 @@ function init() {
     }
   }
 
-  const file = vite || next;
+  const file = next || vite || metro;
   try {
-    const res = vite ? patchVite(file) : patchNext(file);
-    console.log(`  ${c.g('✓')} ${path.basename(file)} ${res}`);
+    const res = next ? patchNext(next) : vite ? patchVite(vite) : patchMetro(metro);
+    console.log(`  ${c.g('✓')} ${path.basename(file || 'metro.config.js')} ${res}`);
   } catch (e) {
     console.error(`  ${c.y('!')} ${e.message}`);
-    console.log(vite ? `    Add it yourself:\n      import tactile from 'tactile-dev/vite'\n      plugins: [tactile(), ...]` : `    Add it yourself:\n      import { withTactile } from 'tactile-dev/next'\n      export default withTactile(nextConfig)`);
+    console.log(expo && !vite && !next ? `    Add it yourself:\n      const { withTactile } = require('tactile-dev/metro')\n      module.exports = withTactile(config)` : vite ? `    Add it yourself:\n      import tactile from 'tactile-dev/vite'\n      plugins: [tactile(), ...]` : `    Add it yourself:\n      import { withTactile } from 'tactile-dev/next'\n      export default withTactile(nextConfig)`);
   }
   addGitignore();
   console.log(`
-  ${c.b('Next:')} start your dev server as usual (e.g. ${c.b('npm run dev')}), open the app and press ${c.b('Alt+T')}.
-  ${c.d('AI edits use Claude: run `ant auth login` or set ANTHROPIC_API_KEY, or just have Claude Code installed.')}
+  ${c.b('Next:')} ${expo && !vite && !next ? `run ${c.b('npx expo start')}, press ${c.b('w')} to open the web version` : `start your dev server as usual (e.g. ${c.b('npm run dev')}), open the app`} and press ${c.b('Alt+T')}.
+  ${c.d('For AI edits click ⚙ in the Tactile bar and paste your Claude API key.')}
 `);
 }
 
@@ -100,6 +134,16 @@ switch (cmd) {
   case 'init':
     init();
     break;
+  case 'serve': {
+    const dir = args.find((a) => !a.startsWith('-')) || '.';
+    const portArg = args.find((a) => a.startsWith('--port='));
+    const { serveStatic } = await import('../src/static-server.js');
+    await serveStatic({ dir, port: portArg ? Number(portArg.split('=')[1]) : 5500 }).catch((e) => {
+      console.error(`  ${e.code === 'EADDRINUSE' ? 'Port is busy. Try --port=5501' : e.message}`);
+      process.exit(1);
+    });
+    break;
+  }
   case '-v':
   case '--version':
     console.log(pkg.version);
@@ -109,8 +153,9 @@ switch (cmd) {
   ${c.p('✦ Tactile')} — design your React app by clicking it; edits go straight into your code.
 
   ${c.b('Usage')}
-    npx tactile init            install + add Tactile to vite.config / next.config
+    npx tactile init            set up Tactile (Vite, Next.js, Expo / React Native)
     npx tactile init --no-install
+    npx tactile serve [folder]  plain HTML/CSS sites: serve with the editor + live reload
 
   ${c.b('Then')}
     run your dev server and press Alt+T in the browser.

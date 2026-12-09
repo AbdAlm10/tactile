@@ -1,13 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 
 export const DEFAULT_PORT = Number(process.env.TACTILE_PORT) || 7331;
 
 const VALID = /^[a-f0-9]{32}$/;
 
 function tokenFile(root) {
-  return path.join(root, 'node_modules', '.cache', 'tactile', 'token');
+  if (fs.existsSync(path.join(root, 'package.json'))) return path.join(root, 'node_modules', '.cache', 'tactile', 'token');
+  // Plain sites without package.json: keep the folder clean.
+  const id = crypto.createHash('sha1').update(path.resolve(root).toLowerCase()).digest('hex').slice(0, 16);
+  return path.join(os.tmpdir(), 'tactile', id, 'token');
 }
 
 function readToken(file) {

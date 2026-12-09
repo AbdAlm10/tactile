@@ -1,0 +1,8 @@
+{
+  "name": "tactile-example-vue",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite" },
+  "dependencies": { "vue": "^3.5.0" },
+  "devDependencies": { "@vitejs/plugin-vue": "^6.0.0", "tactile-dev": "file:../..", "vite": "^7.0.0" }
+}

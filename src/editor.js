@@ -4,13 +4,17 @@
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
-import { parseCode, walk, ATTR } from './transform.js';
+import { parseCode, walk, ATTR, isReactNativeCode } from './transform.js';
 import { applyTailwind, canHandle } from './tailwind.js';
 
-export class UserError extends Error {}
+import { UserError } from './errors.js';
+import { MarkupOps } from './markup-editor.js';
+import { isMarkupFile } from './markup.js';
 
-const IGNORE_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.cache']);
-const SOURCE_RE = /\.(jsx|tsx|js|ts|mjs)$/;
+export { UserError };
+
+const IGNORE_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.cache', '.svelte-kit', '.nuxt', '.output', '.astro', '.expo']);
+const SOURCE_RE = /\.(jsx|tsx|js|ts|mjs|vue|svelte|astro|html)$/;
 
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
@@ -48,6 +52,7 @@ export class Editor {
     this.tailwind = hasTailwind(this.root);
     this.undoStack = [];
     this.redoStack = [];
+    this.markup = new MarkupOps(this);
   }
 
   resolve(loc) {
@@ -128,33 +133,34 @@ export class Editor {
     const before = await fs.readFile(abs, 'utf8');
     let after;
     let extra = {};
+    const impl = isMarkupFile(abs) ? this.markup : this;
     switch (op) {
       case 'text': {
-        const r = this.opText(before, abs, line, col, String(req.value ?? ''));
+        const r = impl.opText(before, abs, line, col, String(req.value ?? ''));
         if (r === null) return this.textFallback(req);
         after = r;
         break;
       }
       case 'style': {
-        const r = this.opStyle(before, abs, line, col, req.props || {});
+        const r = impl.opStyle(before, abs, line, col, req.props || {});
         after = r.code;
         extra.strategy = r.strategy;
         break;
       }
       case 'delete':
-        after = this.opDelete(before, abs, line, col);
+        after = impl.opDelete(before, abs, line, col);
         break;
       case 'duplicate':
-        after = this.opDuplicate(before, abs, line, col);
+        after = impl.opDuplicate(before, abs, line, col);
         break;
       case 'move': {
-        const r = this.opMove(before, abs, line, col, req.dir === 'up' ? -1 : 1);
+        const r = impl.opMove(before, abs, line, col, req.dir === 'up' ? -1 : 1);
         after = r.code;
         extra.newLoc = r.newLoc;
         break;
       }
       case 'attr':
-        after = this.opAttr(before, abs, line, col, String(req.name || ''), req.value);
+        after = impl.opAttr(before, abs, line, col, String(req.name || ''), req.value);
         break;
       default:
         throw new UserError(`Unknown operation: ${op}`);
@@ -197,6 +203,10 @@ export class Editor {
     for (const abs of this.sourceFiles()) {
       const code = fsSync.readFileSync(abs, 'utf8');
       if (!code.includes(oldText.split(' ')[0])) continue;
+      if (isMarkupFile(abs)) {
+        for (const h of this.markup.findText(code, abs, oldText, value, normalize)) hits.push({ abs, code, ...h });
+        continue;
+      }
       let ast;
       try { ast = parseCode(code, abs); } catch { continue; }
       walk(ast.program, (n, p) => {
@@ -251,7 +261,8 @@ export class Editor {
     if (this.tailwind) {
       const { el } = this.locate(code, abs, line, col);
       const cls = this.classTarget(el);
-      if (!cls.unsupported) {
+      // In React Native only NativeWind elements (that already use className) take classes.
+      if (!cls.unsupported && !(isReactNativeCode(code) && !cls.lit)) {
         for (const [k, v] of entries) (canHandle(k) ? twProps : styleProps)[k] = v;
         if (Object.keys(twProps).length) strategy = 'tailwind';
       } else Object.assign(styleProps, Object.fromEntries(entries));
@@ -294,7 +305,10 @@ export class Editor {
     const { el } = this.locate(code, abs, line, col);
     const attr = el.openingElement.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'style');
     const remove = value === null || value === '';
-    const val = typeof value === 'number' ? String(value) : JSON.stringify(value);
+    const rn = isReactNativeCode(code);
+    // React Native takes unitless numbers: "20px" -> 20.
+    const numeric = typeof value === 'string' && (/^-?[\d.]+px$/.test(value) || (rn && key !== 'fontWeight' && /^-?[\d.]+$/.test(value)));
+    const val = typeof value === 'number' ? String(value) : rn && numeric ? String(parseFloat(value)) : JSON.stringify(value);
     if (!attr) {
       if (remove || onlyIfPresent) return code;
       const at = el.openingElement.name.end;
@@ -302,21 +316,41 @@ export class Editor {
     }
     const expr = attr.value && attr.value.type === 'JSXExpressionContainer' ? attr.value.expression : null;
     if (!expr) return code;
-    if (expr.type !== 'ObjectExpression') {
-      if (remove || onlyIfPresent) return code;
-      const src = code.slice(expr.start, expr.end);
-      return splice(code, expr.start, expr.end, `{ ...(${src}), ${key}: ${val} }`);
+
+    let obj = null;
+    let arr = null;
+    if (expr.type === 'ObjectExpression') obj = expr;
+    else if (expr.type === 'ArrayExpression') {
+      arr = expr;
+      const last = expr.elements[expr.elements.length - 1];
+      if (last && last.type === 'ObjectExpression') obj = last;
     }
-    const props = expr.properties;
+    if (!obj) {
+      if (remove || onlyIfPresent) return code;
+      if (arr) {
+        const last = arr.elements[arr.elements.length - 1];
+        return last ? splice(code, last.end, last.end, `, { ${key}: ${val} }`) : splice(code, arr.start, arr.end, `[{ ${key}: ${val} }]`);
+      }
+      const src = code.slice(expr.start, expr.end);
+      // style={styles.title} -> RN: [styles.title, {...}]  web: {...styles.title, ...}
+      return splice(code, expr.start, expr.end, rn ? `[${src}, { ${key}: ${val} }]` : `{ ...(${src}), ${key}: ${val} }`);
+    }
+
+    const props = obj.properties;
     const idx = props.findIndex((p) => p.type === 'ObjectProperty' && !p.computed && (p.key.name === key || p.key.value === key));
     if (idx >= 0) {
       const p = props[idx];
       if (!remove) {
         // Keep the file's style: fontSize: 40 stays a number when the new value is in px.
-        const keepNumber = p.value.type === 'NumericLiteral' && typeof value === 'string' && /^-?[\d.]+px$/.test(value);
+        const keepNumber = p.value.type === 'NumericLiteral' && numeric;
         return splice(code, p.value.start, p.value.end, keepNumber ? String(parseFloat(value)) : val);
       }
       if (props.length === 1) {
+        if (arr) {
+          // [styles.a, { k: v }] -> [styles.a]
+          const i = arr.elements.indexOf(obj);
+          return i > 0 ? splice(code, arr.elements[i - 1].end, obj.end, '') : splice(code, obj.start, obj.end, '{}');
+        }
         // style={{ a: 1 }} -> drop the whole attribute
         let s = attr.start;
         while (s > 0 && /[ \t]/.test(code[s - 1])) s--;
@@ -330,7 +364,7 @@ export class Editor {
       const last = props[props.length - 1];
       return splice(code, last.end, last.end, `, ${key}: ${val}`);
     }
-    return splice(code, expr.start, expr.end, `{ ${key}: ${val} }`);
+    return splice(code, obj.start, obj.end, `{ ${key}: ${val} }`);
   }
 
   // ---------- structure ----------
@@ -409,7 +443,7 @@ export class Editor {
   async context(loc) {
     const { abs, rel, line, col } = this.resolve(loc);
     const code = await fs.readFile(abs, 'utf8');
-    const { el } = this.locate(code, abs, line, col);
+    const { el } = (isMarkupFile(abs) ? this.markup : this).locate(code, abs, line, col);
     return { abs, rel, line, col, code, snippet: code.slice(el.start, el.end) };
   }
 }

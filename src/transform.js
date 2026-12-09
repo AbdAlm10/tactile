@@ -7,6 +7,24 @@ import path from 'node:path';
 
 export const ATTR = 'data-tactile';
 
+// React Native core components that react-native-web renders to a DOM node and
+// that forward `dataSet` to data-* attributes.
+export const RN_HOSTS = new Set(['View', 'Text', 'Image', 'ImageBackground', 'ScrollView', 'Pressable', 'TouchableOpacity', 'TouchableHighlight', 'TextInput', 'SafeAreaView', 'KeyboardAvoidingView', 'ActivityIndicator']);
+
+/** Local names of React Native host components imported in this file. */
+export function rnHostNames(ast) {
+  const names = new Set();
+  for (const node of ast.program.body) {
+    if (node.type !== 'ImportDeclaration' || node.source.value !== 'react-native') continue;
+    for (const sp of node.specifiers) {
+      if (sp.type === 'ImportSpecifier' && RN_HOSTS.has(sp.imported.name || sp.imported.value)) names.add(sp.local.name);
+    }
+  }
+  return names;
+}
+
+export const isReactNativeCode = (code) => /from\s+['"]react-native['"]/.test(code);
+
 const SKIP_TAGS = new Set(['html', 'head', 'script', 'style', 'meta', 'link', 'title', 'base', 'noscript', 'template', 'slot']);
 const SOURCE_RE = /\.(jsx|tsx|js|mjs)$/;
 
@@ -46,9 +64,12 @@ export function toRel(root, file) {
   return norm(path.relative(root, file));
 }
 
+/** Dependencies and framework build output: never tagged or edited. */
+export const isGenerated = (file) => /[\\/](node_modules|\.next|dist|build|\.svelte-kit|\.nuxt|\.output|\.astro|\.expo|\.vercel)[\\/]/.test(file);
+
 export function isSourceFile(id) {
   const file = id.split('?')[0];
-  return SOURCE_RE.test(file) && !/[\\/](node_modules|\.next|dist)[\\/]/.test(file);
+  return SOURCE_RE.test(file) && !isGenerated(file);
 }
 
 /**
@@ -70,13 +91,21 @@ export function transform(code, id, root, inject) {
   const rel = toRel(root, file);
   const s = new MagicString(code);
   let changed = false;
+  const rnHosts = rnHostNames(ast);
 
   walk(ast.program, (n) => {
     if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXIdentifier') {
       const tag = n.name.name;
+      const loc = `${rel}:${n.loc.start.line}:${n.loc.start.column}`;
+      if (rnHosts.has(tag)) {
+        if (n.attributes.some((a) => a.type === 'JSXAttribute' && a.name.name === 'dataSet')) return;
+        s.appendLeft(n.name.end, ` dataSet={{ tactile: "${loc}" }}`);
+        changed = true;
+        return;
+      }
       if (!/^[a-z]/.test(tag) || SKIP_TAGS.has(tag)) return;
       if (n.attributes.some((a) => a.type === 'JSXAttribute' && a.name.name === ATTR)) return;
-      s.appendLeft(n.name.end, ` ${ATTR}="${rel}:${n.loc.start.line}:${n.loc.start.column}"`);
+      s.appendLeft(n.name.end, ` ${ATTR}="${loc}"`);
       changed = true;
     }
     if (inject && n.type === 'JSXElement' && n.openingElement.name.name === 'body' && !n.openingElement.selfClosing) {
