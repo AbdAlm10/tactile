@@ -25,6 +25,9 @@ export function rnHostNames(ast) {
 
 export const isReactNativeCode = (code) => /from\s+['"]react-native['"]/.test(code);
 
+// Components get the attribute too (as a prop): most pass unknown props to their DOM element
+// (Link, Image, icons, UI kits), so what you click is what you edit. These render no DOM of their own.
+const SKIP_COMPONENTS = /^(Fragment|Suspense|StrictMode|Profiler|Head|Html|Main|NextScript|Script|Trans|FormattedMessage|Translation|Show|For|Switch|Match|Route|Routes|Outlet|Redirect|Navigate|Await|Slot|Portal|Analytics|SpeedInsights|GoogleAnalytics|Toaster|ThemeProvider)$|(Provider|Consumer|Context|Boundary)$/;
 const SKIP_TAGS = new Set(['html', 'head', 'script', 'style', 'meta', 'link', 'title', 'base', 'noscript', 'template', 'slot']);
 const SOURCE_RE = /\.(jsx|tsx|js|mjs)$/;
 
@@ -94,6 +97,14 @@ export function transform(code, id, root, inject) {
   const rnHosts = rnHostNames(ast);
 
   walk(ast.program, (n) => {
+    if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXMemberExpression' && !rnHosts.size) {
+      // motion.div, Card.Header…: tag them like components.
+      const last = n.name.property.name;
+      if (SKIP_COMPONENTS.test(last) || n.attributes.some((a) => a.type === 'JSXAttribute' && a.name.name === ATTR)) return;
+      s.appendLeft(n.name.end, ` ${ATTR}="${rel}:${n.loc.start.line}:${n.loc.start.column}"`);
+      changed = true;
+      return;
+    }
     if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXIdentifier') {
       const tag = n.name.name;
       const loc = `${rel}:${n.loc.start.line}:${n.loc.start.column}`;
@@ -103,7 +114,7 @@ export function transform(code, id, root, inject) {
         changed = true;
         return;
       }
-      if (!/^[a-z]/.test(tag) || SKIP_TAGS.has(tag)) return;
+      if (/^[a-z]/.test(tag) ? SKIP_TAGS.has(tag) : rnHosts.size > 0 || SKIP_COMPONENTS.test(tag)) return;
       if (n.attributes.some((a) => a.type === 'JSXAttribute' && a.name.name === ATTR)) return;
       s.appendLeft(n.name.end, ` ${ATTR}="${loc}"`);
       changed = true;

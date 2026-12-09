@@ -41,11 +41,13 @@ const APP = `export default function App() {
 }
 `;
 
-test('transform tags host elements only', () => {
-  const out = transform('const A = () => <div><Foo/><span>x</span></div>', '/p/src/A.jsx', '/p');
+test('transform tags host elements and components, not fragments', () => {
+  const out = transform('const A = () => <div><Foo/><span>x</span><motion.p/><Fragment/><Ctx.Provider/></div>', '/p/src/A.jsx', '/p');
   assert.match(out.code, /<div data-tactile="src\/A.jsx:1:16">/);
   assert.match(out.code, /<span data-tactile="src\/A.jsx:1:27">/);
-  assert.doesNotMatch(out.code, /<Foo data-tactile/);
+  assert.match(out.code, /<Foo data-tactile="src\/A.jsx:1:21"\/>/);
+  assert.match(out.code, /<motion.p data-tactile=/);
+  assert.doesNotMatch(out.code, /<Fragment data-tactile|Provider data-tactile/);
 });
 
 test('tailwind: replaces size/color classes, keeps variants', () => {
