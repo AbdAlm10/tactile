@@ -4,6 +4,7 @@
 // Mode "claude-code": shells out to the `claude` CLI, which edits files itself.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { UserError } from './errors.js';
 import { loadConfig } from './config.js';
 import { PROVIDERS, ENV_KEYS, detectProvider, pickModel, complete } from './providers.js';
@@ -114,6 +115,11 @@ function runClaudeCode(editor, ctx, req) {
   const prompt = `${buildPrompt(ctx, req)}
 
 Edit ${ctx.rel} (and only other files if strictly needed) to make this change. Do not run the dev server or install packages. Reply with one short sentence describing what you changed.`;
+  return claudeCode(editor, prompt, [ctx], `AI: ${req.prompt.slice(0, 40)}`);
+}
+
+/** Runs the `claude` CLI in the project; the files it may change are recorded for undo. */
+function claudeCode(editor, prompt, files, label) {
   return new Promise((resolve, reject) => {
     const child = spawn('claude', ['-p', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,MultiEdit,Glob,Grep'], {
       cwd: editor.root,
@@ -127,14 +133,111 @@ Edit ${ctx.rel} (and only other files if strictly needed) to make this change. D
     child.on('error', (e) => reject(new UserError(`Could not start Claude Code: ${e.message}`)));
     child.on('close', async (status) => {
       if (status !== 0) return reject(new UserError(`Claude Code failed: ${(stderr || stdout).trim().slice(0, 300)}`));
-      const after = await fs.readFile(ctx.abs, 'utf8');
-      // Record the target file so the edit can be undone from the toolbar.
-      if (after !== ctx.code) {
-        editor.undoStack.push({ abs: ctx.abs, before: ctx.code, after, label: `AI: ${req.prompt.slice(0, 40)}` });
+      const changes = [];
+      for (const f of files) changes.push({ abs: f.abs, before: f.code, after: await fs.readFile(f.abs, 'utf8') });
+      const real = changes.filter((c) => c.before !== c.after);
+      if (real.length) {
+        editor.undoStack.push({ files: real, label });
         editor.redoStack = [];
       }
       resolve({ changed: true, message: stdout.trim().split('\n').pop() || 'Done' });
     });
     child.stdin.end(prompt);
   });
+}
+
+// ---------- numbered notes: several places, one request ----------
+
+const NOTES_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string', description: 'One or two short sentences describing what you changed' },
+    edits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { file: { type: 'string' }, search: { type: 'string' }, replace: { type: 'string' } },
+        required: ['file', 'search', 'replace'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['summary', 'edits'],
+  additionalProperties: false,
+};
+
+const NOTES_SYSTEM = `${SYSTEM.split('\n- Reply with only')[0]}
+- The developer put numbered markers on their page and wrote a change next to each number. Make every change.
+- Each edit names the file it applies to, exactly as given ("File: …").
+- Reply with only a JSON object: {"summary": string, "edits": [{"file": string, "search": string, "replace": string}]}.`;
+
+export async function runAiNotes(editor, req) {
+  const notes = (Array.isArray(req.notes) ? req.notes : []).filter((n) => n && n.loc && String(n.note || '').trim());
+  if (!notes.length) throw new UserError('Write a change next to at least one number.');
+  const files = new Map();
+  const parts = [];
+  for (const n of notes) {
+    const ctx = await editor.context(n.loc);
+    if (!files.has(ctx.rel)) files.set(ctx.rel, { abs: ctx.abs, code: ctx.code, rel: ctx.rel });
+    parts.push(`#${n.n} — ${String(n.note).trim()}
+Element: <${n.dom?.tag || '?'}> in ${ctx.rel}, line ${ctx.line}, column ${ctx.col + 1}
+Source:
+\`\`\`
+${ctx.snippet.slice(0, 4000)}
+\`\`\`
+${n.dom ? `How it renders now: ${JSON.stringify(n.dom)}` : ''}`);
+  }
+  let budget = 400000;
+  const fileText = [...files.values()]
+    .map((f) => {
+      const body = f.code.length <= budget ? f.code : f.code.slice(0, budget);
+      budget -= body.length;
+      return `File: ${f.rel}\n\`\`\`\n${body}\n\`\`\``;
+    })
+    .join('\n\n');
+  const user = `${req.image ? 'The attached screenshot shows the page with the numbered markers.\n\n' : ''}Changes:\n\n${parts.join('\n\n')}\n\n${fileText}${req.lang === 'ar' ? '\n\nWrite the summary in Arabic.' : ''}`;
+  const label = `AI: ${notes.length} notes`;
+
+  if (detectAiMode() === 'claude-code') {
+    let shot = '';
+    if (req.image) {
+      const dir = path.join(editor.root, 'node_modules', '.cache', 'tactile');
+      await fs.mkdir(dir, { recursive: true });
+      shot = path.join(dir, 'screenshot.jpg');
+      await fs.writeFile(shot, Buffer.from(String(req.image).split(',')[1] || '', 'base64'));
+    }
+    const prompt = `${NOTES_SYSTEM.split('\n- Reply with only')[0]}
+
+${user}${shot ? `\n\nThe screenshot with the markers is at ${shot}. Read it first.` : ''}
+
+Edit the files to make every change. Do not run the dev server or install packages. Reply with one short sentence describing what you changed.`;
+    return claudeCode(editor, prompt, [...files.values()], label);
+  }
+
+  const cred = activeCredentials();
+  if (!cred) throw new UserError('No AI key found. Add your API key in Tactile settings (⚙ in the bottom bar).');
+  const model = cred.model || (await pickModel(cred.provider, cred.key, cred.baseURL));
+  const text = await complete({ ...cred, model, system: NOTES_SYSTEM, user, schema: NOTES_SCHEMA, image: req.image });
+  let out;
+  try {
+    out = JSON.parse(text.replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/, '$1'));
+  } catch {
+    throw new UserError('The AI returned an unreadable answer. Try again.');
+  }
+  if (!Array.isArray(out.edits) || out.edits.length === 0) throw new UserError(out.summary || 'The AI made no changes.');
+  const next = new Map([...files.values()].map((f) => [f.rel, f.code]));
+  for (const { file, search, replace } of out.edits) {
+    const rel = [...next.keys()].find((r) => r === file || r.endsWith('/' + String(file).replace(/^\.?\//, '')) || String(file).endsWith(r));
+    if (!rel) throw new UserError('The AI proposed an edit that does not match the file. Try again.');
+    const code = next.get(rel);
+    const first = code.indexOf(search);
+    if (!search || first < 0) throw new UserError('The AI proposed an edit that does not match the file. Try again.');
+    if (code.indexOf(search, first + 1) >= 0) throw new UserError('The AI proposed an ambiguous edit. Try a more specific request.');
+    next.set(rel, code.slice(0, first) + replace + code.slice(first + search.length));
+  }
+  const changed = await editor.commitMany(
+    [...files.values()].map((f) => ({ abs: f.abs, before: f.code, after: next.get(f.rel) })),
+    label,
+  );
+  return { changed, message: out.summary };
 }

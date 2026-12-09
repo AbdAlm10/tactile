@@ -44,6 +44,9 @@ Styles are written the way your project already writes them: **Tailwind** classe
 | Links, images, inputs | Panel → Attributes | `href`, `src`, `alt`, `placeholder` are set |
 | Reorder | `Alt+↑` / `Alt+↓` | The JSX element swaps places with its sibling |
 | Duplicate / delete | `Ctrl/Cmd+D` / `Delete` | The JSX element is copied / removed |
+| Spacing per side | Panel → **Spacing**: the box diagram edits each side of padding and margin | `pt-[12px]` / `paddingTop: 12` |
+| Borders | Panel → **Border**: width per side, style, color, radius per corner | `border-l-[4px] rounded-tr-[12px]` |
+| Several changes at once | **① Notes** (Alt+N): click places to number them, write the change next to each number, **Send to AI** (optionally with a screenshot) | The AI edits every place in one go |
 | Anything else | Panel → **Ask AI**: "make this a gradient card with a soft shadow" | The AI edits the component |
 | Undo / redo | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | The file is restored |
 
@@ -57,7 +60,7 @@ Click **⚙** in Tactile's bottom bar and paste an API key from any supported pr
 
 **Local or self-hosted AI** (Ollama, LM Studio, llama.cpp, vLLM, LocalAI, Jan, LiteLLM or any OpenAI-compatible server): Tactile finds a server running on the usual ports by itself. On another address, fill in **Server address** (e.g. `http://localhost:11434/v1`); the key is optional then. The key is checked before it is saved, and it is stored only on your computer in `~/.tactile/config.json`, never in your project.
 
-The same ⚙ window switches the interface language (English / العربية), error messages included.
+The same ⚙ window switches the interface language (English / العربية), the theme (dark / light / system) and accent color, and which panel sections are shown. Drag a section's ⋮⋮ handle to reorder the panel; click its title to collapse it. Drag a field's label sideways to change its value.
 
 Without a saved key, Tactile uses the first of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`, `DEEPSEEK_API_KEY` or `MISTRAL_API_KEY` it finds (override the model with `TACTILE_MODEL`), or Claude Code if the `claude` CLI is installed.
 

@@ -17,6 +17,12 @@ export { UserError };
 const IGNORE_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.cache', '.svelte-kit', '.nuxt', '.output', '.astro', '.expo']);
 const SOURCE_RE = /\.(jsx|tsx|js|ts|mjs|vue|svelte|astro|html)$/;
 
+const LONGHANDS = {
+  padding: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
+  margin: ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
+  borderWidth: ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'],
+  borderRadius: ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'],
+};
 const camel = (k) => k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 
 function escapeJsxText(s) {
@@ -102,16 +108,29 @@ export class Editor {
     return true;
   }
 
+  /** One undo step covering several files (AI edits that touch more than one file). */
+  async commitMany(changes, label) {
+    const real = changes.filter((c) => c.before !== c.after);
+    if (!real.length) return false;
+    for (const c of real) await fs.writeFile(c.abs, c.after);
+    this.undoStack.push({ files: real, label });
+    if (this.undoStack.length > 300) this.undoStack.shift();
+    this.redoStack = [];
+    return true;
+  }
+
   async undo() {
     const h = this.undoStack.pop();
     if (!h) throw new UserError('Nothing to undo');
-    const cur = await fs.readFile(h.abs, 'utf8');
-    if (cur !== h.after) {
-      this.undoStack = [];
-      this.redoStack = [];
-      throw new UserError(`${path.relative(this.root, h.abs)} changed outside Tactile, so undo history was cleared.`);
+    const files = h.files || [h];
+    for (const f of files) {
+      if ((await fs.readFile(f.abs, 'utf8')) !== f.after) {
+        this.undoStack = [];
+        this.redoStack = [];
+        throw new UserError(`${path.relative(this.root, f.abs)} changed outside Tactile, so undo history was cleared.`);
+      }
     }
-    await fs.writeFile(h.abs, h.before);
+    for (const f of files) await fs.writeFile(f.abs, f.before);
     this.redoStack.push(h);
     return { message: `Undid: ${h.label}` };
   }
@@ -119,12 +138,14 @@ export class Editor {
   async redo() {
     const h = this.redoStack.pop();
     if (!h) throw new UserError('Nothing to redo');
-    const cur = await fs.readFile(h.abs, 'utf8');
-    if (cur !== h.before) {
-      this.redoStack = [];
-      throw new UserError('File changed outside Tactile, so redo history was cleared.');
+    const files = h.files || [h];
+    for (const f of files) {
+      if ((await fs.readFile(f.abs, 'utf8')) !== f.before) {
+        this.redoStack = [];
+        throw new UserError('File changed outside Tactile, so redo history was cleared.');
+      }
     }
-    await fs.writeFile(h.abs, h.after);
+    for (const f of files) await fs.writeFile(f.abs, f.after);
     this.undoStack.push(h);
     return { message: `Redid: ${h.label}` };
   }
@@ -305,6 +326,11 @@ export class Editor {
       }
       // An inline style would override the class, so drop the same keys there.
       for (const k of Object.keys(twProps)) code = this.setStyleProp(code, abs, line, col, k, null, true);
+    }
+    // Setting a shorthand (padding: 8) clears per-side values that would override it.
+    for (const [k, v] of Object.entries({ ...styleProps })) {
+      if (v === null || !LONGHANDS[k]) continue;
+      for (const l of LONGHANDS[k]) if (!(l in styleProps)) styleProps[l] = null;
     }
     for (const [k, v] of Object.entries(styleProps)) code = this.setStyleProp(code, abs, line, col, k, v, false);
     return { code, strategy };

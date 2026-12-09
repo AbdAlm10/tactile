@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Editor, UserError } from './editor.js';
-import { runAi, detectAiMode, verifyKey, aiLabel, activeCredentials } from './ai.js';
+import { runAi, runAiNotes, detectAiMode, verifyKey, aiLabel, activeCredentials } from './ai.js';
 import { PROVIDERS } from './providers.js';
 import { loadConfig, saveConfig, keyHint } from './config.js';
 import { getToken, overlayUrl, DEFAULT_PORT } from './token.js';
@@ -102,6 +102,9 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
           break;
         case '/api/ai':
           result = await serial(() => runAi(editor, body));
+          break;
+        case '/api/ai-notes':
+          result = await serial(() => runAiNotes(editor, body));
           break;
         case '/api/settings': {
           const next = {};
@@ -199,7 +202,7 @@ function readJson(req) {
     let data = '';
     req.on('data', (c) => {
       data += c;
-      if (data.length > 2e6) reject(new UserError('Request too large'));
+      if (data.length > 25e6) reject(new UserError('Request too large'));
     });
     req.on('end', () => {
       try {

@@ -18,6 +18,60 @@ const isSize = (c) => {
 
 const px = (v) => (typeof v === 'number' ? `${v}px` : String(v)).replace(/\s+/g, '_');
 
+const SIDES = { Top: 't', Right: 'r', Bottom: 'b', Left: 'l' };
+const AXIS = { '': ['t', 'r', 'b', 'l'], x: ['r', 'l'], y: ['t', 'b'] };
+const BORDER_STYLE = /^border-(solid|dashed|dotted|double|hidden|none)$/;
+const isBorderWidth = (c) => /^border(-[xytrbl])?(-(\d+|\[[\d.]+(px|rem|em)?\]))?$/.test(c);
+
+// paddingTop etc. Setting one side first splits p-4 / py-4 into per-side classes.
+function sideGroups(k, name) {
+  const out = {};
+  for (const [Side, t] of Object.entries(SIDES)) {
+    out[name + Side] = {
+      match: (c) => new RegExp(`^-?${k}${t}-`).test(c),
+      make: (v) => (String(v).startsWith('-') ? `-${k}${t}-[${px(String(v).slice(1))}]` : `${k}${t}-[${px(v)}]`),
+      expand: (c) => {
+        const m = new RegExp(`^(-?)${k}([xy]?)-(.+)$`).exec(c);
+        return m ? AXIS[m[2]].map((s) => `${m[1]}${k}${s}-${m[3]}`) : [c];
+      },
+    };
+  }
+  return out;
+}
+
+function borderSideGroups() {
+  const out = {};
+  for (const [Side, t] of Object.entries(SIDES)) {
+    out[`border${Side}Width`] = {
+      match: (c) => isBorderWidth(c) && new RegExp(`^border-${t}(-|$)`).test(c),
+      make: (v) => `border-${t}-[${px(v)}]`,
+      expand: (c) => {
+        const m = /^border(?:-([xy]))?(-.+)?$/.exec(c);
+        return m && isBorderWidth(c) ? AXIS[m[1] || ''].map((s) => `border-${s}${m[2] || ''}`) : [c];
+      },
+    };
+  }
+  return out;
+}
+
+const CORNERS = { TopLeft: 'tl', TopRight: 'tr', BottomRight: 'br', BottomLeft: 'bl' };
+const CORNER_SIDES = { '': ['tl', 'tr', 'br', 'bl'], t: ['tl', 'tr'], r: ['tr', 'br'], b: ['br', 'bl'], l: ['tl', 'bl'] };
+function cornerGroups() {
+  const out = {};
+  for (const [C, t] of Object.entries(CORNERS)) {
+    out[`border${C}Radius`] = {
+      match: (c) => new RegExp(`^rounded-${t}(-|$)`).test(c),
+      make: (v) => `rounded-${t}-[${px(v)}]`,
+      expand: (c) => {
+        if (/^rounded-(tl|tr|br|bl|ss|se|es|ee|s|e)(-|$)/.test(c)) return [c];
+        const m = /^rounded(?:-([trbl])(?=-|$))?(.*)$/.exec(c);
+        return m ? CORNER_SIDES[m[1] || ''].map((x) => `rounded-${x}${m[2]}`) : [c];
+      },
+    };
+  }
+  return out;
+}
+
 export const GROUPS = {
   fontSize: {
     match: isSize,
@@ -44,7 +98,23 @@ export const GROUPS = {
   },
   padding: { match: (c) => /^p[xytrblse]?-/.test(c), make: (v) => `p-[${px(v)}]` },
   margin: { match: (c) => /^-?m[xytrblse]?-/.test(c), make: (v) => `m-[${px(v)}]` },
+  ...sideGroups('p', 'padding'),
+  ...sideGroups('m', 'margin'),
   borderRadius: { match: (c) => /^rounded(-|$)/.test(c), make: (v) => `rounded-[${px(v)}]` },
+  ...cornerGroups(),
+  borderWidth: { match: (c) => isBorderWidth(c), make: (v) => `border-[${px(v)}]` },
+  ...borderSideGroups(),
+  borderStyle: { match: (c) => BORDER_STYLE.test(c), make: (v) => `border-${v}` },
+  borderColor: {
+    match: (c) => c.startsWith('border-') && !isBorderWidth(c) && !BORDER_STYLE.test(c) && !/^border-([xytrblse]-|collapse$|separate$|spacing)/.test(c),
+    make: (v) => `border-[${px(v)}]`.replace(/^border-\[(?!#|rgb|hsl|oklch|color:)/, 'border-[color:'),
+  },
+  lineHeight: { match: (c) => /^leading-/.test(c), make: (v) => `leading-[${px(v)}]` },
+  letterSpacing: { match: (c) => /^tracking-/.test(c), make: (v) => `tracking-[${px(v)}]` },
+  boxShadow: {
+    match: (c) => /^shadow(-(2xs|xs|sm|md|lg|xl|2xl|none|inner)|-\[.+\])?$/.test(c),
+    make: (v) => (v === 'none' ? 'shadow-none' : `shadow-[${px(v)}]`),
+  },
   opacity: { match: (c) => /^opacity-/.test(c), make: (v) => `opacity-[${v}]` },
   width: { match: (c) => /^w-/.test(c), make: (v) => `w-[${px(v)}]` },
   height: { match: (c) => /^h-/.test(c), make: (v) => `h-[${px(v)}]` },
@@ -70,6 +140,10 @@ export function applyTailwind(classList, props) {
   for (const [prop, value] of Object.entries(props)) {
     const g = GROUPS[prop];
     if (!g) continue;
+    if (g.expand) tokens = tokens.flatMap((t) => (t.includes(':') ? [t] : (() => {
+      const bang = t.startsWith('!') ? '!' : '';
+      return g.expand(t.slice(bang.length)).map((x) => bang + x);
+    })()));
     tokens = tokens.filter((t) => t.includes(':') || !g.match(t.replace(/^!/, '')));
     if (value !== null && value !== '' && value !== undefined) tokens.push(g.make(value));
   }

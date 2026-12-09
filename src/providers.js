@@ -199,16 +199,18 @@ export async function detectProvider(key, baseURL) {
 }
 
 /** Sends one request and returns the model's text answer. */
-export async function complete({ provider, key, model, system, user, schema, baseURL }) {
+export async function complete({ provider, key, model, system, user, schema, baseURL, image }) {
+  // image: a data: URL (screenshot). Models that cannot read images get the text only.
+  const img = typeof image === 'string' ? /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(image) : null;
   try {
-    if (provider === 'anthropic') return await completeAnthropic({ key, model, system, user, schema });
+    if (provider === 'anthropic') return await completeAnthropic({ key, model, system, user, schema, img });
     if (provider === 'gemini') {
       const json = await request(`${PROVIDERS.gemini.base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: user }] }],
+          contents: [{ role: 'user', parts: [...(img ? [{ inline_data: { mime_type: img[1], data: img[2] } }] : []), { text: user }] }],
           generationConfig: { responseMimeType: 'application/json' },
         }),
       });
@@ -216,7 +218,7 @@ export async function complete({ provider, key, model, system, user, schema, bas
       if (!cand) throw new UserError(`The AI declined this request${json.promptFeedback?.blockReason ? ` (${json.promptFeedback.blockReason})` : ''}.`);
       return (cand.content?.parts || []).map((p) => p.text || '').join('');
     }
-    const send = (format) =>
+    const send = (format, withImage = Boolean(img)) =>
       request(`${baseOf(provider, baseURL)}/chat/completions`, {
         method: 'POST',
         // Local models can be slow.
@@ -224,7 +226,10 @@ export async function complete({ provider, key, model, system, user, schema, bas
         headers: { 'content-type': 'application/json', ...authHeaders(key) },
         body: JSON.stringify({
           model,
-          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: withImage ? [{ type: 'text', text: user }, { type: 'image_url', image_url: { url: image } }] : user },
+          ],
           ...(format ? { response_format: { type: 'json_object' } } : {}),
         }),
       });
@@ -233,7 +238,9 @@ export async function complete({ provider, key, model, system, user, schema, bas
       json = await send(true);
     } catch (err) {
       // Some models do not support JSON mode; the prompt asks for JSON anyway.
-      if (err instanceof UserError && /response_format|json/i.test(err.message)) json = await send(false);
+      if (!(err instanceof UserError)) throw err;
+      if (/response_format|json/i.test(err.message)) json = await send(false);
+      else if (img) json = await send(true, false).catch(() => send(false, false));
       else throw err;
     }
     const choice = json.choices?.[0];
@@ -245,14 +252,14 @@ export async function complete({ provider, key, model, system, user, schema, bas
   }
 }
 
-async function completeAnthropic({ key, model, system, user, schema }) {
+async function completeAnthropic({ key, model, system, user, schema, img }) {
   const client = new Anthropic({ apiKey: key });
   const params = {
     model,
     max_tokens: 16000,
     output_config: { effort: 'low', format: { type: 'json_schema', schema } },
     system,
-    messages: [{ role: 'user', content: user }],
+    messages: [{ role: 'user', content: img ? [{ type: 'image', source: { type: 'base64', media_type: img[1], data: img[2] } }, { type: 'text', text: user }] : user }],
   };
   let response;
   try {

@@ -9,7 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
-  const VERSION = '0.5.0'; // kept equal to package.json by a test
+  const VERSION = '0.6.0'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -25,6 +25,35 @@
     'Click any element to edit it · double-click text to rewrite it · Esc to exit': 'اضغط على أي عنصر لتعديله · اضغط مرتين على النص لتغييره · Esc للخروج',
     '✦ Settings': '✦ الإعدادات',
     'Language': 'اللغة',
+    'Line height': 'ارتفاع السطر',
+    'Letter spacing': 'تباعد الحروف',
+    'Spacing': 'المسافات',
+    'Border': 'الحدود',
+    'Width': 'السماكة',
+    'Style': 'النمط',
+    'None': 'بلا',
+    'Solid': 'متصل',
+    'Dashed': 'متقطع',
+    'Dotted': 'منقّط',
+    'Appearance': 'المظهر',
+    'Shadow': 'الظل',
+    'Drag to reorder': 'اسحب لتغيير الترتيب',
+    'Panel sections': 'أقسام لوحة التعديل',
+    'Reset panel layout': 'إعادة ترتيب اللوحة الافتراضي',
+    'Numbered notes: mark places on the page, write a change next to each number, send them all to the AI (Alt+N)': 'الترقيم: ضع أرقاماً على أماكن في الصفحة، اكتب التعديل بجانب كل رقم، وأرسلها كلها للذكاء الاصطناعي (Alt+N)',
+    'Notes': 'ترقيم',
+    'What should change here?': 'ما التعديل المطلوب هنا؟',
+    'Click places on the page to number them, write the change next to each number, then send them all to the AI together.': 'اضغط على أماكن في الصفحة لترقيمها، اكتب التعديل بجانب كل رقم، ثم أرسلها كلها للذكاء الاصطناعي دفعة واحدة.',
+    'Close (Esc)': 'إغلاق (Esc)',
+    'No numbers yet. Click anything on the page.': 'لا توجد أرقام بعد. اضغط على أي شيء في الصفحة.',
+    'Send a screenshot with the numbers too': 'أرسل لقطة شاشة مع الأرقام أيضاً',
+    'Send to AI': 'إرسال للذكاء الاصطناعي',
+    'Copy as text': 'نسخ كنص',
+    'Clear all': 'مسح الكل',
+    'Write a change next to at least one number.': 'اكتب تعديلاً بجانب رقم واحد على الأقل.',
+    'No screenshot (it was not allowed). Sending the details only.': 'لم يتم التقاط الشاشة (لم يُسمح). سيتم إرسال التفاصيل فقط.',
+    'Copied': 'تم النسخ',
+    'Could not copy': 'تعذّر النسخ',
     'Server address (only for a local or self-hosted AI)': 'عنوان الخادم (فقط لذكاء اصطناعي محلي أو على خادمك)',
     'The server address must start with http:// or https://': 'عنوان الخادم يجب أن يبدأ بـ http:// أو https://',
     'The AI server rejected this key. Check it and try again.': 'خادم الذكاء الاصطناعي رفض هذا المفتاح. تحقق منه وحاول مجدداً.',
@@ -129,6 +158,7 @@
     [/^(.+) updated$/, 'تم تحديث $1'],
     [/^Undid: (\w+) in (.+)$/, 'تم التراجع عن تعديل في $2'],
     [/^Redid: (\w+) in (.+)$/, 'تمت إعادة التعديل في $2'],
+    [/^(Undid|Redid): AI: (\d+) notes$/, (m, a, n) => (a === 'Undid' ? 'تم التراجع عن' : 'تمت إعادة') + ` تعديلات الذكاء الاصطناعي (${n} أرقام)`],
     [/^Undid: AI: (.+)$/, 'تم التراجع عن تعديل الذكاء الاصطناعي: $1'],
     [/^Redid: AI: (.+)$/, 'تمت إعادة تعديل الذكاء الاصطناعي: $1'],
     [/^Undid: (.+)$/, 'تم التراجع: $1'],
@@ -174,6 +204,7 @@
     info: null,
     canUndo: false,
     canRedo: false,
+    mode: 'edit', // or 'notes'
   };
 
   // ---------------- api ----------------
@@ -200,6 +231,7 @@
   const darkQuery = matchMedia('(prefers-color-scheme: dark)');
   const applyDir = () => {
     host.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483647;direction:${LANG === 'ar' ? 'rtl' : 'ltr'};--ac:${look.accent};`;
+    host.setAttribute('dir', LANG === 'ar' ? 'rtl' : 'ltr');
     host.dataset.theme = look.theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : look.theme;
   };
   darkQuery.addEventListener?.('change', applyDir);
@@ -259,6 +291,8 @@
   .swatches button.active { border-color: var(--strong); }
   .swatches input[type=color] { all: unset; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
   .swatches input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .swatches input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  [hidden] { display: none !important; }
+  input[type=number] { direction: ltr; }
   * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .box { position: fixed; pointer-events: none; border-radius: 2px; transition: all .06s ease-out; }
   .hover { outline: 1.5px dashed var(--ac2); background: color-mix(in srgb, var(--ac2) 8%, transparent); }
@@ -279,7 +313,7 @@
   .on .dot { background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
   .sep { width: 1px; height: 18px; background: var(--line); }
   kbd { font-size: 10px; opacity: .6; }
-  .panel { position: fixed; top: 12px; right: 12px; width: 288px; max-height: calc(100vh - 24px); overflow: auto; pointer-events: auto;
+  .panel { position: fixed; top: 12px; right: 12px; width: 304px; max-height: calc(100vh - 24px); overflow: auto; pointer-events: auto;
            background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
   .panel::-webkit-scrollbar { width: 8px; } .panel::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
   .head { cursor: grab; user-select: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--hov); position: sticky; top: 0; background: var(--bg); z-index: 1; }
@@ -289,12 +323,65 @@
   .head a:hover { text-decoration: underline; }
   .x { all: unset; position: absolute; inset-inline-end: 10px; top: 10px; cursor: pointer; color: var(--tx4); font-size: 16px; padding: 2px 6px; border-radius: 6px; }
   .x:hover { background: var(--hov); color: var(--strong); }
-  .sec { padding: 10px 14px 12px; border-bottom: 1px solid var(--hov); }
+  .sec { border-bottom: 1px solid var(--hov); }
   .sec:last-child { border-bottom: 0; }
-  .sec h4 { margin: 0 0 8px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--tx4); font-weight: 700; }
+  .sec.dragging { opacity: .5; }
+  .sec.drop-before { box-shadow: inset 0 2px 0 var(--ac); } .sec.drop-after { box-shadow: inset 0 -2px 0 var(--ac); }
+  .sh { display: flex; align-items: center; gap: 6px; padding: 9px 12px 9px 8px; padding-inline: 8px 12px; cursor: pointer; user-select: none; }
+  .sh:hover { background: color-mix(in srgb, var(--hov) 60%, transparent); }
+  .sh h4 { flex: 1; margin: 0; font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
+  .grip { cursor: grab; color: var(--tx5); font-size: 11px; letter-spacing: -2px; padding: 0 4px; opacity: .6; }
+  .sh:hover .grip { opacity: 1; }
+  .chev { color: var(--tx5); font-size: 10px; transition: transform .15s; }
+  .sec.collapsed .chev { transform: rotate(-90deg); }
+  :host([dir=rtl]) .sec.collapsed .chev { transform: rotate(90deg); }
+  .sb { padding: 2px 14px 12px; }
+  .sec.collapsed .sb { display: none; }
   .row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
   .row:last-child { margin-bottom: 0; }
-  .row label { width: 64px; color: var(--tx3); flex: none; }
+  .row label { width: 72px; color: var(--tx3); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  label[data-scrub] { cursor: ew-resize; }
+  .sub { font-size: 10.5px; color: var(--tx5); margin: 8px 0 4px; }
+  .minis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .mini { display: flex; align-items: center; background: var(--field); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .mini:focus-within { border-color: var(--ac); }
+  .mini i { font-style: normal; color: var(--tx5); font-size: 10px; padding-inline-start: 5px; }
+  .mini input { border: 0 !important; background: transparent !important; padding: 5px 3px !important; text-align: center; min-width: 0; }
+  .mini input::-webkit-inner-spin-button { display: none; }
+  .bm { direction: ltr; position: relative; border: 1px dashed var(--sw); border-radius: 8px; padding: 22px 34px; margin-top: 4px; background: color-mix(in srgb, var(--warn-tx) 6%, transparent); }
+  .bm .lbl { position: absolute; top: 3px; left: 6px; font-size: 9.5px; color: var(--tx5); text-transform: uppercase; letter-spacing: .06em; }
+  .bm .in { position: relative; border: 1px solid var(--sw); border-radius: 6px; padding: 22px 34px; background: color-mix(in srgb, var(--ok-tx) 7%, transparent); }
+  .bm .core { height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--ac) 18%, transparent); border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent); }
+  .bm input[type=number] { position: absolute; width: 36px; padding: 2px 0 !important; text-align: center; font-size: 11px !important; background: transparent !important; border: 1px solid transparent !important; border-radius: 4px !important; }
+  .bm input:hover { border-color: var(--line) !important; } .bm input:focus { border-color: var(--ac) !important; background: var(--field) !important; }
+  .bm input::-webkit-inner-spin-button { display: none; }
+  .bm .t { top: 2px; left: 50%; transform: translateX(-50%); } .bm .b { bottom: 2px; left: 50%; transform: translateX(-50%); }
+  .bm .l { left: 0; top: 50%; transform: translateY(-50%); } .bm .r { right: 0; top: 50%; transform: translateY(-50%); }
+  .layout-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+  .layout-list label { display: flex; align-items: center; gap: 8px; color: var(--tx2); cursor: pointer; }
+  .settings { max-height: calc(100vh - 100px); overflow: auto; }
+  .dock button.active { background: color-mix(in srgb, var(--ac) 22%, transparent); color: var(--strong); }
+  .badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--ac); color: #fff; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .pins { position: fixed; inset: 0; pointer-events: none; }
+  .pin { position: fixed; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 4px; background: var(--ac); color: #fff; font: 700 12px/24px ui-sans-serif, system-ui, sans-serif;
+         text-align: center; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; transform: rotate(0); direction: ltr; }
+  .pin.focus { box-shadow: 0 0 0 2px #fff, 0 0 0 5px color-mix(in srgb, var(--ac) 45%, transparent), 0 4px 12px rgba(0,0,0,.35); }
+  .notes { position: fixed; bottom: 70px; inset-inline-end: 16px; width: 320px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; pointer-events: auto;
+           background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
+  .notes .nh { padding: 12px 14px 8px; position: relative; }
+  .notes .nh h3 { margin: 0; font-size: 13px; color: var(--strong); }
+  .notes .nh p { margin: 4px 0 0; color: var(--tx4); line-height: 1.4; }
+  .notes .list { overflow: auto; padding: 0 14px; display: flex; flex-direction: column; gap: 8px; }
+  .note { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: start; }
+  .note .num { all: unset; width: 22px; height: 22px; border-radius: 50%; background: var(--ac); color: #fff; font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; margin-top: 2px; cursor: pointer; }
+  .note .where { font-size: 10.5px; color: var(--tx5); margin-bottom: 3px; direction: ltr; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .note textarea { min-height: 40px; }
+  .note .rm { all: unset; cursor: pointer; color: var(--tx5); padding: 2px 4px; border-radius: 5px; } .note .rm:hover { color: var(--danger); background: var(--danger-bg); }
+  .notes .nf { padding: 10px 14px 12px; border-top: 1px solid var(--hov); margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .notes .nf .chk { display: flex; align-items: center; gap: 6px; color: var(--tx3); cursor: pointer; }
+  .notes .nf .row2 { display: flex; gap: 6px; } .notes .nf .row2 .btn { flex: 1; }
+  .empty { color: var(--tx5); padding: 8px 0 2px; line-height: 1.5; }
+  :host(.capturing) .panel, :host(.capturing) .notes, :host(.capturing) .dock, :host(.capturing) .toasts, :host(.capturing) .settings, :host(.capturing) .help, :host(.capturing) .box { display: none !important; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   input[type=text], input[type=number], input[type=password], textarea, select {
     width: 100%; background: var(--field); color: var(--tx); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font-size: 12px; outline: none; }
@@ -349,6 +436,8 @@
   root.innerHTML = `<style>${css}</style>
     <div class="box hover" hidden><div class="tag"></div></div>
     <div class="sels"></div>
+    <div class="pins"></div>
+    <div class="notes" hidden></div>
     <div class="panel" hidden></div>
     <div class="settings" hidden></div>
     <div class="toasts"></div>
@@ -381,6 +470,7 @@
       <button data-a="settings" title="${t('Settings (language, API key, model)')}">⚙</button>
       ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(tr(state.connError))}">${t('⚠ Not connected')}</button>` : ''}
       ${state.on ? `<span class="sep"></span>
+      <button data-a="notes" class="${state.mode === 'notes' ? 'active' : ''}" title="${t('Numbered notes: mark places on the page, write a change next to each number, send them all to the AI (Alt+N)')}">① ${t('Notes')}${notes.length ? ` <span class="badge">${notes.length}</span>` : ''}</button>
       <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="${t('Undo (Ctrl/Cmd+Z)')}">${t('↶ Undo')}</button>
       <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="${t('Redo (Ctrl/Cmd+Shift+Z)')}">↷</button>
       ${aiLabel ? `<span class="sep"></span><span style="padding:0 8px;color:#8a84a3" title="${t('AI edits run through {x}', { x: aiLabel })}">✦ ${aiLabel}</span>` : ''}` : ''}`;
@@ -388,6 +478,7 @@
   dock.addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'toggle') setOn(!state.on);
+    if (a === 'notes') setMode(state.mode === 'notes' ? 'edit' : 'notes');
     if (a === 'undo') undo();
     if (a === 'redo') redo();
     if (a === 'conn') toast(`${state.connError} — run "npx tactile doctor" in your project folder for details.`, 'err');
@@ -412,6 +503,9 @@
         ${ACCENTS.map((c) => `<button data-accent="${c}" class="${look.accent === c ? 'active' : ''}" style="background:${c}" title="${c}"></button>`).join('')}
         <input type="color" data-s="accent" value="${look.accent}" title="${t('Custom color')}">
       </div></div>
+      <div class="field"><span>${t('Panel sections')}</span><div class="layout-list">
+        ${layout.order.map((k) => `<label><input type="checkbox" data-layout="${k}" ${layout.hidden[k] ? '' : 'checked'}> ${t(SECTIONS[k].title)}</label>`).join('')}
+      </div><button class="btn" data-s="reset-layout" style="margin-top:6px;width:100%">${t('Reset panel layout')}</button></div>
       <label class="field"><span>${t('Language')}</span><select data-s="lang">
         <option value="en" ${LANG === 'en' ? 'selected' : ''}>English</option>
         <option value="ar" ${LANG === 'ar' ? 'selected' : ''}>العربية</option>
@@ -467,6 +561,12 @@
       saveSettings({ apiKey: key, baseURL });
     }
     if (a === 'remove') saveSettings({ clearKey: true });
+    if (a === 'reset-layout') {
+      Object.assign(layout, { order: [...DEFAULT_ORDER], collapsed: {}, hidden: {} });
+      saveLayout();
+      if (state.sel) renderPanel();
+      openSettings();
+    }
   });
   function setLook(next) {
     Object.assign(look, next);
@@ -483,6 +583,12 @@
     if (c) setLook({ accent: c });
   });
   settingsEl.addEventListener('change', (e) => {
+    if (e.target.dataset.layout) {
+      layout.hidden[e.target.dataset.layout] = !e.target.checked;
+      saveLayout();
+      if (state.sel) renderPanel();
+      return;
+    }
     if (e.target.dataset.s === 'theme') return setLook({ theme: e.target.value });
     if (e.target.dataset.s !== 'lang') return;
     LANG = e.target.value;
@@ -504,6 +610,8 @@
     state.on = on;
     localStorage.setItem(LS_KEY, on ? '1' : '0');
     if (!on) {
+      state.mode = 'edit';
+      notesEl.hidden = true;
       select(null);
       state.hover = null;
       stopTextEdit(false);
@@ -561,6 +669,7 @@
   }
 
   function draw() {
+    drawPins();
     const h = state.on && state.hover && state.hover !== state.sel?.el ? state.hover : null;
     hoverBox.hidden = !h;
     if (h) {
@@ -608,38 +717,122 @@
   raf = requestAnimationFrame(loop);
 
   // ---------------- panel ----------------
+  const SIDE = ['Top', 'Right', 'Bottom', 'Left'];
+  const CORNER = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'];
+  const SHADOWS = {
+    none: 'none',
+    sm: '0 1px 2px 0 rgb(0 0 0 / 0.08)',
+    md: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
+    lg: '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
+    xl: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
+  };
+
   function readProps(el) {
     const cs = getComputedStyle(el);
-    const sides = (p) => {
-      const v = [cs[p + 'Top'], cs[p + 'Right'], cs[p + 'Bottom'], cs[p + 'Left']].map(parseFloat);
-      return v.every((x) => x === v[0]) ? v[0] : '';
-    };
-    return {
-      fontSize: isIcon(el) ? Math.round(el.getBoundingClientRect().width) : parseFloat(cs.fontSize),
+    const same = (vals) => (vals.every((x) => x === vals[0]) ? vals[0] : '');
+    const r = el.getBoundingClientRect();
+    const out = {
+      fontSize: isIcon(el) ? Math.round(r.width) : parseFloat(cs.fontSize),
       fontWeight: String(Math.round(parseFloat(cs.fontWeight) / 100) * 100),
-      textAlign: cs.textAlign === 'start' ? 'left' : cs.textAlign,
+      lineHeight: cs.lineHeight === 'normal' ? '' : Math.round(parseFloat(cs.lineHeight) * 10) / 10,
+      letterSpacing: cs.letterSpacing === 'normal' ? 0 : Math.round(parseFloat(cs.letterSpacing) * 10) / 10,
+      textAlign: cs.textAlign === 'start' ? (cs.direction === 'rtl' ? 'right' : 'left') : cs.textAlign === 'end' ? (cs.direction === 'rtl' ? 'left' : 'right') : cs.textAlign,
       color: toHex(cs.color),
       backgroundColor: toHex(cs.backgroundColor),
-      padding: sides('padding'),
-      margin: sides('margin'),
-      borderRadius: parseFloat(cs.borderTopLeftRadius) || 0,
       opacity: Math.round(parseFloat(cs.opacity) * 100),
-      width: Math.round(el.getBoundingClientRect().width),
-      height: Math.round(el.getBoundingClientRect().height),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+      borderStyle: same(SIDE.map((x) => cs[`border${x}Style`])),
+      borderColor: toHex(cs.borderTopColor),
+      boxShadow: cs.boxShadow === 'none' ? 'none' : '',
     };
+    for (const k of ['padding', 'margin']) {
+      const v = SIDE.map((x) => Math.round(parseFloat(cs[k + x]) * 10) / 10);
+      SIDE.forEach((x, i) => (out[k + x] = v[i]));
+      out[k] = same(v);
+    }
+    const bw = SIDE.map((x) => Math.round(parseFloat(cs[`border${x}Width`]) * 10) / 10);
+    SIDE.forEach((x, i) => (out[`border${x}Width`] = bw[i]));
+    out.borderWidth = same(bw);
+    const rad = CORNER.map((x) => Math.round(parseFloat(cs[`border${x}Radius`]) || 0));
+    CORNER.forEach((x, i) => (out[`border${x}Radius`] = rad[i]));
+    out.borderRadius = same(rad);
+    return out;
   }
 
   const ATTRS = { a: ['href', 'target'], img: ['src', 'alt'], input: ['placeholder', 'type'], textarea: ['placeholder'], button: ['type'], iframe: ['src'], video: ['src'], source: ['src'], label: ['htmlFor'] };
 
   function numField(key, label, unit = 'px', step = 1) {
-    return `<div class="row"><label>${label}</label><div class="num"><button data-step="-${step}" data-k="${key}">−</button>
-      <input type="number" data-k="${key}" data-unit="${unit}" step="${step}"><span>${unit === 'px' ? 'px' : unit}</span>
+    return `<div class="row"><label data-scrub="${key}" title="${esc(label)}">${label}</label><div class="num"><button data-step="-${step}" data-k="${key}">−</button>
+      <input type="number" data-k="${key}" data-unit="${unit}" step="${step}"><span>${unit}</span>
       <button data-step="${step}" data-k="${key}">+</button></div></div>`;
   }
   function colorField(key, label) {
     return `<div class="row"><label>${label}</label><div class="color"><input type="color" data-k="${key}"><input type="text" dir="ltr" data-k="${key}" data-color placeholder="${t('none')}">
       <button data-clear="${key}" title="${t('Remove')}">✕</button></div></div>`;
   }
+  const minis = (keys, marks) =>
+    `<div class="minis" dir="ltr">${keys.map((k, i) => `<label class="mini" title="${esc(k)}"><i>${marks[i]}</i><input type="number" data-k="${k}"></label>`).join('')}</div>`;
+  const seg = (key, opts) => `<div class="seg" data-seg="${key}">${opts.map(([v, label, title]) => `<button data-v="${esc(v)}" title="${esc(title || label)}">${label}</button>`).join('')}</div>`;
+
+  // ---------------- panel sections (order and visibility are yours to change) ----------------
+  const SECTIONS = {
+    text: { title: 'Text', show: (el) => el.textContent.trim().length > 0 && el.textContent.length < 2000,
+      body: () => `<textarea data-text rows="2"></textarea><div class="hint">${t('Enter to apply · or double-click the text on the page')}</div>` },
+    typography: { title: 'Typography', body: () => `
+        ${numField('fontSize', t('Size'))}
+        <div class="row"><label>${t('Weight')}</label><select data-k="fontWeight">
+          ${[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => `<option value="${w}">${w} ${({ 100: 'Thin', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 900: 'Black' })[w] || ''}</option>`).join('')}
+        </select></div>
+        ${numField('lineHeight', t('Line height'))}
+        ${numField('letterSpacing', t('Letter spacing'), 'px', 0.5)}
+        <div class="row"><label>${t('Align')}</label>${seg('textAlign', [['left', '⇤'], ['center', '↔'], ['right', '⇥'], ['justify', '☰']])}</div>
+        ${colorField('color', t('Color'))}` },
+    spacing: { title: 'Spacing', body: () => `
+        ${numField('padding', t('Padding'))}
+        ${numField('margin', t('Margin'))}
+        <div class="bm"><span class="lbl">${t('Margin')}</span>
+          ${SIDE.map((x) => `<input type="number" class="${x[0].toLowerCase()}" data-k="margin${x}" title="${t('Margin')} ${x}">`).join('')}
+          <div class="in"><span class="lbl">${t('Padding')}</span>
+            ${SIDE.map((x) => `<input type="number" class="${x[0].toLowerCase()}" data-k="padding${x}" title="${t('Padding')} ${x}">`).join('')}
+            <div class="core"></div>
+          </div>
+        </div>` },
+    size: { title: 'Size', body: () => `<div class="grid2">${numField('width', 'W').replace('<label', '<label style="width:18px"')}${numField('height', 'H').replace('<label', '<label style="width:18px"')}</div>` },
+    border: { title: 'Border', body: () => `
+        ${numField('borderWidth', t('Width'))}
+        ${minis(SIDE.map((x) => `border${x}Width`), ['↑', '→', '↓', '←'])}
+        <div class="row" style="margin-top:6px"><label>${t('Style')}</label>${seg('borderStyle', [['none', '∅', t('None')], ['solid', '—', t('Solid')], ['dashed', '╌', t('Dashed')], ['dotted', '┈', t('Dotted')]])}</div>
+        ${colorField('borderColor', t('Color'))}
+        ${numField('borderRadius', t('Radius'))}
+        ${minis(CORNER.map((x) => `border${x}Radius`), ['↖', '↗', '↘', '↙'])}` },
+    appearance: { title: 'Appearance', body: () => `
+        ${colorField('backgroundColor', t('Fill'))}
+        ${numField('opacity', t('Opacity'), '%', 5)}
+        <div class="row"><label>${t('Shadow')}</label>${seg('boxShadow', Object.keys(SHADOWS).map((k) => [SHADOWS[k], k === 'none' ? '∅' : k.toUpperCase(), k === 'none' ? t('None') : k.toUpperCase()]))}</div>` },
+    attributes: { title: 'Attributes', show: (el) => (ATTRS[tagName(el)] || []).length > 0,
+      body: (el) => ATTRS[tagName(el)].map((a) => `<div class="row"><label>${a}</label><input type="text" data-attr="${a}"></div>`).join('') },
+    element: { title: 'Element', body: () => `<div class="actions">
+        <button class="btn" data-a="parent" title="${t('Select parent (↑ arrow)')}">${t('Parent')}</button>
+        <button class="btn" data-a="up" title="${t('Move up (Alt+↑)')}">${t('↑ Move')}</button>
+        <button class="btn" data-a="down" title="${t('Move down (Alt+↓)')}">${t('↓ Move')}</button>
+        <button class="btn" data-a="duplicate" title="${t('Duplicate (Ctrl/Cmd+D)')}">${t('Duplicate')}</button>
+        <button class="btn danger" data-a="delete" title="${t('Delete (Del)')}" style="grid-column: span 2">${t('Delete')}</button>
+      </div>` },
+    ai: { title: '✦ Ask AI', body: (el, p) => `
+        <textarea data-ai rows="2" placeholder="${t('e.g. make this a gradient card with a soft shadow')}"></textarea>
+        <div class="ai-row"><button class="btn primary" data-a="ai">${t('Apply with AI')}</button></div>
+        <div class="hint">${t('Cmd/Ctrl+Enter to send. The AI edits {f} for you.', { f: `<span dir="ltr">${esc(shortFile(p.file))}</span>` })}</div>` },
+  };
+  const DEFAULT_ORDER = Object.keys(SECTIONS);
+  const layout = (() => {
+    let l = {};
+    try { l = JSON.parse(localStorage.getItem('tactile:layout') || '{}'); } catch {}
+    const order = (l.order || []).filter((k) => SECTIONS[k]);
+    for (const k of DEFAULT_ORDER) if (!order.includes(k)) order.splice(DEFAULT_ORDER.indexOf(k), 0, k);
+    return { order, collapsed: l.collapsed || {}, hidden: l.hidden || {} };
+  })();
+  const saveLayout = () => localStorage.setItem('tactile:layout', JSON.stringify(layout));
 
   function renderPanel() {
     const s = state.sel;
@@ -648,51 +841,85 @@
     const p = parseLoc(s.loc);
     const count = instances(s.loc).length;
     const tag = tagName(el);
-    const attrs = ATTRS[tag] || [];
-    const textable = el.textContent.trim().length > 0 && el.textContent.length < 2000;
     const vscode = state.info ? `vscode://file/${state.info.root.replace(/\\/g, '/')}/${p.file}:${p.line}:${p.col + 1}` : '#';
+    const scroll = panel.scrollTop;
     panel.innerHTML = `
       <div class="head">
         <div class="t">&lt;${esc(tag)}&gt; ${count > 1 ? `<span class="pill" title="${t('Rendered {n} times from the same line, e.g. in a list. Edits apply to all.', { n: count })}">×${count}</span>` : ''}</div>
         <a dir="ltr" href="${esc(vscode)}" title="${t('Open in VS Code')}">${esc(p.file)}:${p.line}</a>
         <button class="x" data-a="close" title="${t('Deselect (Esc)')}">✕</button>
       </div>
-      ${textable ? `<div class="sec"><h4>${t('Text')}</h4><textarea data-text rows="2"></textarea>
-        <div class="hint">${t('Enter to apply · or double-click the text on the page')}</div></div>` : ''}
-      <div class="sec"><h4>${t('Typography')}</h4>
-        ${numField('fontSize', t('Size'))}
-        <div class="row"><label>${t('Weight')}</label><select data-k="fontWeight">
-          ${[100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => `<option value="${w}">${w} ${({ 100: 'Thin', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 900: 'Black' })[w] || ''}</option>`).join('')}
-        </select></div>
-        <div class="row"><label>${t('Align')}</label><div class="seg" data-seg="textAlign">
-          ${['left', 'center', 'right', 'justify'].map((a) => `<button data-v="${a}" title="${a}">${{ left: '⇤', center: '↔', right: '⇥', justify: '☰' }[a]}</button>`).join('')}
-        </div></div>
-        ${colorField('color', t('Color'))}
-      </div>
-      <div class="sec"><h4>${t('Box')}</h4>
-        ${colorField('backgroundColor', t('Fill'))}
-        ${numField('padding', t('Padding'))}
-        ${numField('margin', t('Margin'))}
-        ${numField('borderRadius', t('Radius'))}
-        ${numField('opacity', t('Opacity'), '%', 5)}
-        <div class="grid2">${numField('width', 'W').replace('<label>W</label>', '<label style="width:16px">W</label>')}${numField('height', 'H').replace('<label>H</label>', '<label style="width:16px">H</label>')}</div>
-      </div>
-      ${attrs.length ? `<div class="sec"><h4>${t('Attributes')}</h4>${attrs.map((a) => `<div class="row"><label>${a}</label><input type="text" data-attr="${a}"></div>`).join('')}</div>` : ''}
-      <div class="sec"><h4>${t('Element')}</h4><div class="actions">
-        <button class="btn" data-a="parent" title="${t('Select parent (↑ arrow)')}">${t('Parent')}</button>
-        <button class="btn" data-a="up" title="${t('Move up (Alt+↑)')}">${t('↑ Move')}</button>
-        <button class="btn" data-a="down" title="${t('Move down (Alt+↓)')}">${t('↓ Move')}</button>
-        <button class="btn" data-a="duplicate" title="${t('Duplicate (Ctrl/Cmd+D)')}">${t('Duplicate')}</button>
-        <button class="btn danger" data-a="delete" title="${t('Delete (Del)')}" style="grid-column: span 2">${t('Delete')}</button>
-      </div></div>
-      <div class="sec"><h4>${t('✦ Ask AI')}</h4>
-        <textarea data-ai rows="2" placeholder="${t('e.g. make this a gradient card with a soft shadow')}"></textarea>
-        <div class="ai-row"><button class="btn primary" data-a="ai">${t('Apply with AI')}</button></div>
-        <div class="hint">${t('Cmd/Ctrl+Enter to send. The AI edits {f} for you.', { f: `<span dir="ltr">${esc(shortFile(p.file))}</span>` })}</div>
-      </div>`;
+      ${layout.order
+        .filter((k) => !layout.hidden[k] && (!SECTIONS[k].show || SECTIONS[k].show(el)))
+        .map((k) => `<div class="sec ${layout.collapsed[k] ? 'collapsed' : ''}" data-sec="${k}">
+          <div class="sh" data-toggle="${k}"><span class="grip" data-grip="${k}" title="${t('Drag to reorder')}">⋮⋮</span><h4>${t(SECTIONS[k].title)}</h4><span class="chev">▾</span></div>
+          <div class="sb">${SECTIONS[k].body(el, p)}</div></div>`)
+        .join('')}`;
     panel.hidden = false;
+    panel.scrollTop = scroll;
     refreshPanelValues(true);
   }
+
+  // Reorder sections by dragging their ⋮⋮ handle.
+  panel.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('[data-grip]');
+    if (!grip) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sec = grip.closest('.sec');
+    sec.classList.add('dragging');
+    let target = null;
+    let after = false;
+    const move = (ev) => {
+      const over = root.elementsFromPoint ? root.elementsFromPoint(ev.clientX, ev.clientY).map((n) => n.closest?.('.sec')).find(Boolean) : null;
+      panel.querySelectorAll('.drop-before, .drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+      if (!over || over === sec) return (target = null);
+      const r = over.getBoundingClientRect();
+      after = ev.clientY > r.top + r.height / 2;
+      target = over;
+      over.classList.add(after ? 'drop-after' : 'drop-before');
+    };
+    const up = () => {
+      removeEventListener('pointermove', move, true);
+      removeEventListener('pointerup', up, true);
+      sec.classList.remove('dragging');
+      panel.querySelectorAll('.drop-before, .drop-after').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+      if (!target) return;
+      const from = sec.dataset.sec;
+      const order = layout.order.filter((k) => k !== from);
+      order.splice(order.indexOf(target.dataset.sec) + (after ? 1 : 0), 0, from);
+      layout.order = order;
+      saveLayout();
+      renderPanel();
+    };
+    addEventListener('pointermove', move, true);
+    addEventListener('pointerup', up, true);
+  });
+
+  // Drag a field's label sideways to change its number (like design tools).
+  panel.addEventListener('pointerdown', (e) => {
+    const lbl = e.target.closest('label[data-scrub]');
+    if (!lbl) return;
+    const inp = panel.querySelector(`input[type=number][data-k="${lbl.dataset.scrub}"]`);
+    if (!inp) return;
+    e.preventDefault();
+    const x0 = e.clientX;
+    const v0 = Number(inp.value || 0);
+    const step = Number(inp.step) || 1;
+    const move = (ev) => {
+      const v = Math.round((v0 + Math.round((ev.clientX - x0) / 3) * step) * 10) / 10;
+      const min = /^margin|letterSpacing/.test(lbl.dataset.scrub) ? -999 : 0;
+      if (String(Math.max(min, v)) === inp.value) return;
+      inp.value = Math.max(min, v);
+      queueStyle(lbl.dataset.scrub, inp.value);
+    };
+    const up = () => {
+      removeEventListener('pointermove', move, true);
+      removeEventListener('pointerup', up, true);
+    };
+    addEventListener('pointermove', move, true);
+    addEventListener('pointerup', up, true);
+  });
 
   function refreshPanelValues(force) {
     const s = state.sel;
@@ -720,14 +947,14 @@
   }
 
   // ---------------- edits ----------------
-  const CSS_PROP = { fontSize: 'font-size', fontWeight: 'font-weight', textAlign: 'text-align', color: 'color', backgroundColor: 'background-color', padding: 'padding', margin: 'margin', borderRadius: 'border-radius', opacity: 'opacity', width: 'width', height: 'height' };
+  const CSS_PROP = new Proxy({}, { get: (_, k) => String(k).replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) });
+  const UNITLESS = new Set(['fontWeight', 'textAlign', 'color', 'backgroundColor', 'borderColor', 'borderStyle', 'boxShadow', 'opacity']);
 
   function cssValue(key, raw) {
     if (raw === null || raw === '') return null;
     if (key === 'opacity') return String(Math.max(0, Math.min(100, Number(raw))) / 100);
-    if (key === 'fontWeight') return String(raw);
-    if (['fontSize', 'padding', 'margin', 'borderRadius', 'width', 'height'].includes(key)) return `${Number(raw)}px`;
-    return String(raw);
+    if (UNITLESS.has(key)) return String(raw);
+    return `${Number(raw)}px`;
   }
 
   const previews = new Map(); // element -> Set(css props)
@@ -758,6 +985,10 @@
       queueStyle('width', raw);
       queueStyle('height', raw);
       return;
+    }
+    // A border width shows nothing while the style is "none": make it solid.
+    if (/^border(Top|Right|Bottom|Left)?Width$/.test(key) && Number(raw) > 0 && getComputedStyle(s.el).borderTopStyle === 'none' && !pendingStyle?.props.borderStyle) {
+      queueStyle('borderStyle', 'solid');
     }
     const value = cssValue(key, raw);
     preview(s.loc, key, value);
@@ -953,6 +1184,13 @@
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    if (state.mode === 'notes') {
+      if (e.type === 'click') {
+        const el = findTagged(t);
+        if (el) addNote(el, e.clientX, e.clientY);
+      }
+      return;
+    }
     if (e.type === 'click') {
       if (state.editingText) stopTextEdit(true);
       const el = findTagged(t);
@@ -973,7 +1211,17 @@
       setOn(!state.on);
       return;
     }
+    if (e.altKey && e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      setMode(state.mode === 'notes' ? 'edit' : 'notes');
+      return;
+    }
     if (!state.on) return;
+    if (state.mode === 'notes' && e.key === 'Escape' && !isEditingInput(e)) {
+      e.preventDefault();
+      setMode('edit');
+      return;
+    }
     const mod = e.metaKey || e.ctrlKey;
     if (state.editingText) {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -1013,6 +1261,222 @@
     }
   }
 
+  // ---------------- numbered notes ----------------
+  const notesEl = $('.notes');
+  const pinsLayer = $('.pins');
+  let notes = [];
+  try { notes = JSON.parse(sessionStorage.getItem('tactile:notes') || '[]'); } catch {}
+  let focusNote = null;
+  const saveNotes = () => sessionStorage.setItem('tactile:notes', JSON.stringify(notes));
+  const noteEl = (n) => instances(n.loc)[n.index] || instances(n.loc)[0];
+
+  function setMode(mode) {
+    if (mode === 'notes' && !state.on) setOn(true);
+    state.mode = mode;
+    if (mode === 'notes') select(null);
+    help.hidden = true;
+    renderNotes();
+    renderDock();
+    draw();
+  }
+
+  function addNote(el, x, y) {
+    const r = el.getBoundingClientRect();
+    const loc = locOf(el);
+    const n = { id: Date.now() + Math.random(), n: notes.reduce((m, x) => Math.max(m, x.n), 0) + 1, loc, index: Math.max(0, instances(loc).indexOf(el)),
+      rx: r.width ? (x - r.left) / r.width : 0.5, ry: r.height ? (y - r.top) / r.height : 0.5, text: '' };
+    notes.push(n);
+    saveNotes();
+    focusNote = n.id;
+    renderNotes();
+    renderDock();
+    notesEl.querySelector(`textarea[data-note="${n.id}"]`)?.focus();
+  }
+
+  function renderNotes() {
+    notesEl.hidden = state.mode !== 'notes';
+    if (notesEl.hidden) return;
+    const list = notes.map((n) => {
+      const p = parseLoc(n.loc);
+      const el = noteEl(n);
+      return `<div class="note">
+        <button class="num" data-focus="${n.id}">${n.n}</button>
+        <div><div class="where">${el ? '&lt;' + esc(tagName(el)) + '&gt; ' : ''}${p ? esc(shortFile(p.file)) + ':' + p.line : ''}</div>
+          <textarea rows="2" data-note="${n.id}" placeholder="${t('What should change here?')}">${esc(n.text)}</textarea></div>
+        <button class="rm" data-rm="${n.id}" title="${t('Remove')}">✕</button></div>`;
+    }).join('');
+    notesEl.innerHTML = `
+      <div class="nh"><h3>① ${t('Notes')}</h3><p>${t('Click places on the page to number them, write the change next to each number, then send them all to the AI together.')}</p>
+        <button class="x" data-n="close" title="${t('Close (Esc)')}">✕</button></div>
+      <div class="list">${list || `<div class="empty">${t('No numbers yet. Click anything on the page.')}</div>`}</div>
+      <div class="nf">
+        <label class="chk"><input type="checkbox" data-n="shot" ${localStorage.getItem('tactile:shot') === '0' ? '' : 'checked'}> ${t('Send a screenshot with the numbers too')}</label>
+        <div class="row2"><button class="btn primary" data-n="send" ${notes.length ? '' : 'disabled'}>✦ ${t('Send to AI')}</button></div>
+        <div class="row2"><button class="btn" data-n="copy" ${notes.length ? '' : 'disabled'}>${t('Copy as text')}</button><button class="btn danger" data-n="clear" ${notes.length ? '' : 'disabled'}>${t('Clear all')}</button></div>
+      </div>`;
+  }
+
+  function drawPins() {
+    const show = state.on && notes.length && (state.mode === 'notes' || true);
+    while (pinsLayer.children.length < notes.length) {
+      const d = document.createElement('div');
+      d.className = 'pin';
+      pinsLayer.appendChild(d);
+    }
+    [...pinsLayer.children].forEach((d, i) => {
+      const n = notes[i];
+      const el = show && n ? noteEl(n) : null;
+      d.hidden = !el;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      d.textContent = n.n;
+      d.dataset.id = n.id;
+      d.classList.toggle('focus', focusNote === n.id);
+      d.style.left = r.left + n.rx * r.width + 'px';
+      d.style.top = r.top + n.ry * r.height + 'px';
+    });
+  }
+
+  function describe(el) {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      tag: tagName(el),
+      text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 200),
+      classes: (el.getAttribute('class') || '').slice(0, 300),
+      box: { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), viewport: `${innerWidth}x${innerHeight}` },
+      style: { fontSize: cs.fontSize, fontWeight: cs.fontWeight, color: cs.color, background: cs.backgroundColor, padding: cs.padding, margin: cs.margin, border: cs.border, borderRadius: cs.borderRadius, display: cs.display },
+      html: el.outerHTML.replace(/ data-tactile="[^"]*"/g, '').slice(0, 800),
+    };
+  }
+
+  // Asks the browser for a picture of this tab (the user picks/approves it), with the numbers on it.
+  async function captureTab() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include' });
+    } catch {
+      return null;
+    }
+    host.classList.add('capturing');
+    try {
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((r) => setTimeout(r, 450));
+      const scale = Math.min(1, 1600 / video.videoWidth);
+      const c = document.createElement('canvas');
+      c.width = Math.round(video.videoWidth * scale);
+      c.height = Math.round(video.videoHeight * scale);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    } finally {
+      stream.getTracks().forEach((tr) => tr.stop());
+      host.classList.remove('capturing');
+    }
+  }
+
+  function notesText() {
+    return notes
+      .filter((n) => n.text.trim())
+      .map((n) => {
+        const el = noteEl(n);
+        const p = parseLoc(n.loc);
+        return `${n.n}. ${n.text.trim()}\n   → ${el ? `<${tagName(el)}> "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 60)}"` : ''} (${p ? `${p.file}:${p.line}` : n.loc})`;
+      })
+      .join('\n');
+  }
+
+  async function sendNotes() {
+    const ready = notes.filter((n) => n.text.trim());
+    if (!ready.length) return toast('Write a change next to at least one number.', 'err');
+    const btn = notesEl.querySelector('[data-n="send"]');
+    const wantShot = notesEl.querySelector('[data-n="shot"]')?.checked;
+    let image = null;
+    if (wantShot) {
+      image = await captureTab();
+      if (!image) toast('No screenshot (it was not allowed). Sending the details only.', 'err');
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spin"></span> ${t('AI is editing…')}`;
+    }
+    const payload = ready.map((n) => {
+      const el = noteEl(n);
+      return { n: n.n, loc: n.loc, note: n.text.trim(), dom: el ? { ...describe(el), marker: { x: Math.round(n.rx * 100) + '%', y: Math.round(n.ry * 100) + '%' } } : null };
+    });
+    const res = await run('Done', () =>
+      api('/api/ai-notes', { notes: payload, image, lang: LANG }).catch((e) => {
+        if (/Tactile settings/.test(e.message)) openSettings('The AI needs an API key first.');
+        throw e;
+      }),
+    );
+    if (res) {
+      notes = notes.filter((n) => !ready.includes(n));
+      saveNotes();
+    }
+    renderNotes();
+    renderDock();
+  }
+
+  notesEl.addEventListener('input', (e) => {
+    const id = e.target.dataset.note;
+    if (!id) return;
+    const n = notes.find((x) => String(x.id) === id);
+    if (n) {
+      n.text = e.target.value;
+      saveNotes();
+    }
+  });
+  notesEl.addEventListener('focusin', (e) => {
+    if (e.target.dataset.note) focusNote = Number(e.target.dataset.note);
+  });
+  notesEl.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendNotes();
+    if (e.key === 'Escape') e.target.blur?.();
+  });
+  notesEl.addEventListener('change', (e) => {
+    if (e.target.dataset.n === 'shot') localStorage.setItem('tactile:shot', e.target.checked ? '1' : '0');
+  });
+  notesEl.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.rm) {
+      notes = notes.filter((n) => String(n.id) !== b.dataset.rm);
+      saveNotes();
+      renderNotes();
+      renderDock();
+    } else if (b.dataset.focus) {
+      focusNote = Number(b.dataset.focus);
+      const n = notes.find((x) => x.id === focusNote);
+      noteEl(n)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      notesEl.querySelector(`textarea[data-note="${b.dataset.focus}"]`)?.focus();
+    } else if (b.dataset.n === 'close') setMode('edit');
+    else if (b.dataset.n === 'send') sendNotes();
+    else if (b.dataset.n === 'clear') {
+      notes = [];
+      saveNotes();
+      renderNotes();
+      renderDock();
+    } else if (b.dataset.n === 'copy') {
+      try {
+        await navigator.clipboard.writeText(notesText());
+        toast('Copied');
+      } catch {
+        toast('Could not copy', 'err');
+      }
+    }
+  });
+  pinsLayer.addEventListener('click', (e) => {
+    const pin = e.target.closest('.pin');
+    if (!pin) return;
+    if (state.mode !== 'notes') setMode('notes');
+    focusNote = Number(pin.dataset.id);
+    notesEl.querySelector(`textarea[data-note="${pin.dataset.id}"]`)?.focus();
+  });
+
   // ---------------- panel dragging ----------------
   let panelPos = null;
   panel.addEventListener('pointerdown', (e) => {
@@ -1038,13 +1502,21 @@
 
   // ---------------- panel events ----------------
   panel.addEventListener('click', (e) => {
+    const tog = e.target.closest('[data-toggle]');
+    if (tog && !e.target.closest('[data-grip]')) {
+      const k = tog.dataset.toggle;
+      layout.collapsed[k] = !layout.collapsed[k];
+      saveLayout();
+      tog.parentElement.classList.toggle('collapsed', layout.collapsed[k]);
+      return;
+    }
     const b = e.target.closest('button');
     if (!b) return;
     const s = state.sel;
     if (b.dataset.step && s) {
       const inp = panel.querySelector(`input[type=number][data-k="${b.dataset.k}"]`);
       const cur = Number(inp.value || 0);
-      inp.value = Math.max(b.dataset.k === 'margin' ? -999 : 0, cur + Number(b.dataset.step));
+      inp.value = Math.round(Math.max(/^margin|letterSpacing/.test(b.dataset.k) ? -999 : 0, cur + Number(b.dataset.step)) * 10) / 10;
       queueStyle(b.dataset.k, inp.value);
       return;
     }
