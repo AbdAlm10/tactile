@@ -9,7 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
-  const VERSION = '0.3.2'; // kept equal to package.json by a test
+  const VERSION = '0.3.3'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -103,7 +103,7 @@
     'Nothing to redo': 'لا يوجد ما يمكن إعادته',
     'File changed outside Tactile, so redo history was cleared.': 'تغيّر الملف خارج Tactile، فتم مسح سجل الإعادة.',
     'This text is computed in code, so it cannot be edited directly. Ask AI instead.': 'هذا النص محسوب بالكود ولا يمكن تعديله مباشرة. اطلب من الذكاء الاصطناعي.',
-    'Could not find where this text comes from. Ask AI instead.': 'لم أجد مصدر هذا النص. اطلب من الذكاء الاصطناعي.',
+    'This text is not in your code. It probably comes from a database or an API, so change it there.': 'هذا النص غير موجود في الكود. غالباً يأتي من قاعدة بيانات أو API، فعدّله هناك.',
     'No style changes': 'لا توجد تغييرات',
     'Already the first element': 'هذا أول عنصر',
     'This element is the root of its component, so it has no siblings to move between. Select its parent.': 'هذا العنصر هو جذر المكوّن، فلا يوجد عناصر بجانبه لتحريكه بينها. اختر العنصر الأب.',
@@ -591,7 +591,7 @@
     const count = instances(s.loc).length;
     const tag = tagName(el);
     const attrs = ATTRS[tag] || [];
-    const textable = isTextOnly(el);
+    const textable = el.textContent.trim().length > 0 && el.textContent.length < 2000;
     const vscode = state.info ? `vscode://file/${state.info.root.replace(/\\/g, '/')}/${p.file}:${p.line}:${p.col + 1}` : '#';
     panel.innerHTML = `
       <div class="head">
@@ -826,7 +826,15 @@
 
   // ---------------- inline text editing ----------------
   function startTextEdit(el) {
-    if (!isTextOnly(el)) return toast('This element contains other elements. Select the text itself, or use Ask AI.', 'err');
+    if (!isTextOnly(el)) {
+      // Mixed content: edit it in the panel, so the page's own DOM is left to the framework.
+      const ta = panel.querySelector('[data-text]');
+      if (ta) {
+        ta.focus();
+        ta.select();
+      }
+      return;
+    }
     stopTextEdit(true);
     const oldText = el.textContent;
     state.editingText = { el, oldText, restore: snapshotText(el), prevCE: el.getAttribute('contenteditable') };

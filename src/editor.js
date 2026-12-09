@@ -10,6 +10,7 @@ import { applyTailwind, canHandle } from './tailwind.js';
 import { UserError } from './errors.js';
 import { MarkupOps } from './markup-editor.js';
 import { isMarkupFile } from './markup.js';
+import { findTextEdit, isTextFile } from './text-search.js';
 
 export { UserError };
 
@@ -139,7 +140,7 @@ export class Editor {
     switch (op) {
       case 'text': {
         const r = impl.opText(before, abs, line, col, String(req.value ?? ''));
-        if (r === null) return this.textFallback(req);
+        if (r === null) return this.textFallback(req, abs, line, col);
         after = r;
         break;
       }
@@ -196,48 +197,57 @@ export class Editor {
     return null;
   }
 
-  /** Text that comes from props/arrays/variables: find the unique literal anywhere in the project. */
-  async textFallback(req) {
+  /** Text that is not written directly inside the element: props, arrays, variables, i18n JSON… */
+  async textFallback(req, abs, line, col) {
     const oldText = normalize(String(req.oldText || ''));
     if (!oldText) throw new UserError('This text is computed in code, so it cannot be edited directly. Ask AI instead.');
-    const value = String(req.value ?? '');
-    const hits = [];
-    for (const abs of this.sourceFiles()) {
-      const code = fsSync.readFileSync(abs, 'utf8');
-      if (!code.includes(oldText.split(' ')[0])) continue;
-      if (isMarkupFile(abs)) {
-        for (const h of this.markup.findText(code, abs, oldText, value, normalize)) hits.push({ abs, code, ...h });
-        continue;
-      }
-      let ast;
-      try { ast = parseCode(code, abs); } catch { continue; }
-      walk(ast.program, (n, p) => {
-        if (p && (p.type === 'ImportDeclaration' || p.type === 'ExportNamedDeclaration' || p.type === 'ExportAllDeclaration')) return;
-        if (n.type === 'JSXText' && normalize(n.value) === oldText) {
-          const lead = n.value.match(/^\s*/)[0];
-          const trail = n.value.slice(lead.length).match(/\s*$/)[0];
-          hits.push({ abs, code, start: n.start, end: n.end, text: lead + escapeJsxText(value) + trail });
-        } else if (n.type === 'StringLiteral' && normalize(n.value) === oldText && !(p && p.type === 'JSXAttribute' && p.name.name === ATTR)) {
-          const q = code[n.start];
-          const text = p && p.type === 'JSXAttribute' ? JSON.stringify(value) : q === "'" ? `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'` : JSON.stringify(value);
-          hits.push({ abs, code, start: n.start, end: n.end, text });
-        } else if (n.type === 'TemplateLiteral' && n.expressions.length === 0 && normalize(n.quasis[0].value.cooked || '') === oldText) {
-          hits.push({ abs, code, start: n.start, end: n.end, text: '`' + value.replace(/[`\\]|\$\{/g, (c) => '\\' + c) + '`' });
-        }
-      });
-      if (hits.length > 5) break;
+    const code = fsSync.readFileSync(abs, 'utf8');
+    let target = { abs, code };
+    try {
+      const { el } = (isMarkupFile(abs) ? this.markup : this).locate(code, abs, line, col);
+      target = { abs, code, start: el.start, end: el.end };
+    } catch {}
+    const found = findTextEdit(this.searchFiles(), oldText, String(req.value ?? ''), target);
+    if (!found) throw new UserError('This text is not in your code. It probably comes from a database or an API, so change it there.');
+    if (found.ambiguous) {
+      const where = [...new Set(found.ambiguous.map((h) => path.relative(this.root, h.abs)))].join(', ');
+      throw new UserError(`This text appears in ${found.ambiguous.length} places (${where}). Ask AI to pick the right one.`);
     }
-    if (hits.length === 0) throw new UserError('Could not find where this text comes from. Ask AI instead.');
-    if (hits.length > 1) {
-      const where = [...new Set(hits.map((h) => path.relative(this.root, h.abs)))].join(', ');
-      throw new UserError(`This text appears in ${hits.length} places (${where}). Ask AI to pick the right one.`);
-    }
-    const h = hits[0];
-    const changed = await this.commit(h.abs, h.code, splice(h.code, h.start, h.end, h.text), `text in ${path.relative(this.root, h.abs)}`);
+    const h = found.best;
+    const changed = await this.commit(h.abs, h.code, splice(h.code, h.start, h.end, h.replacement), `text in ${path.relative(this.root, h.abs)}`);
     return { changed, file: path.relative(this.root, h.abs) };
   }
 
-  *sourceFiles(dir = this.root, depth = 0) {
+  /** Source and JSON files of the project, and of its monorepo workspace if it is in one. */
+  *searchFiles() {
+    const seen = new Set();
+    for (const dir of [this.root, this.workspaceRoot()].filter(Boolean)) {
+      for (const f of this.sourceFiles(dir, 0, true)) {
+        if (!seen.has(f)) {
+          seen.add(f);
+          yield f;
+        }
+      }
+    }
+  }
+
+  workspaceRoot() {
+    if (this._ws !== undefined) return this._ws;
+    this._ws = null;
+    let dir = path.dirname(this.root);
+    for (let i = 0; i < 3 && dir !== path.dirname(dir); i++, dir = path.dirname(dir)) {
+      const has = (f) => fsSync.existsSync(path.join(dir, f));
+      let pkg = {};
+      try { pkg = JSON.parse(fsSync.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch {}
+      if (pkg.workspaces || has('pnpm-workspace.yaml') || has('turbo.json') || has('nx.json') || has('lerna.json')) {
+        this._ws = dir;
+        break;
+      }
+    }
+    return this._ws;
+  }
+
+  *sourceFiles(dir = this.root, depth = 0, withJson = false) {
     if (depth > 12) return;
     let entries;
     try { entries = fsSync.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -245,8 +255,8 @@ export class Editor {
       if (e.name.startsWith('.') && e.isDirectory()) continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) {
-        if (!IGNORE_DIRS.has(e.name)) yield* this.sourceFiles(p, depth + 1);
-      } else if (SOURCE_RE.test(e.name) && !e.name.endsWith('.d.ts') && !/\.config\.[mc]?[jt]s$/.test(e.name)) {
+        if (!IGNORE_DIRS.has(e.name)) yield* this.sourceFiles(p, depth + 1, withJson);
+      } else if ((SOURCE_RE.test(e.name) && !e.name.endsWith('.d.ts') && !/\.config\.[mc]?[jt]s$/.test(e.name)) || (withJson && isTextFile(e.name))) {
         yield p;
       }
     }
