@@ -17,7 +17,8 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json')
 
 export { getToken, overlayUrl, DEFAULT_PORT };
 
-const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|[\w-]+\.localhost)(:\d+)?$/;
+// Pages on this machine or your local network (e.g. Next's "Network" URL). The token still guards every write.
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|[\w.-]+\.localhost|[\w-]+\.local|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$/;
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 let running = null;
@@ -62,7 +63,8 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
     };
 
     if (!url.pathname.startsWith('/api/')) return send(404, { error: 'Not found' });
-    if (req.headers['x-tactile-token'] !== token) return send(401, { error: 'Bad Tactile token. Reload the page.' });
+    const given = req.headers['x-tactile-token'];
+    if (given !== token && given !== getToken(root)) return send(401, { error: 'Tactile token mismatch. Stop the dev server, start it again and reload the page.' });
 
     try {
       if (req.method === 'GET' && url.pathname === '/api/info') {

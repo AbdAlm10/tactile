@@ -53,9 +53,20 @@ export class Editor {
   resolve(loc) {
     const m = /^(.+):(\d+):(\d+)$/.exec(String(loc || ''));
     if (!m) throw new UserError('Invalid element location');
-    const abs = path.resolve(this.root, m[1]);
+    let abs = path.resolve(this.root, m[1]);
     if (!abs.startsWith(this.root + path.sep)) throw new UserError('Location is outside the project');
+    if (!fsSync.existsSync(abs)) abs = this.findBySuffix(m[1]) || abs;
+    if (!fsSync.existsSync(abs)) throw new UserError(`Can't find ${m[1]} in the project. Restart the dev server from the project folder.`);
     return { abs, rel: m[1], line: Number(m[2]), col: Number(m[3]) };
+  }
+
+  /** Bundlers sometimes report paths relative to a different folder; match on the tail. */
+  findBySuffix(rel) {
+    const want = rel.replace(/\\/g, '/').replace(/^(\.\.\/)+/, '').toLowerCase();
+    for (const f of this.sourceFiles()) {
+      if (f.split(path.sep).join('/').toLowerCase().endsWith('/' + want)) return f;
+    }
+    return null;
   }
 
   locate(code, abs, line, col) {

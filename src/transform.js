@@ -38,7 +38,12 @@ export function walk(node, enter, parent = null) {
 }
 
 export function toRel(root, file) {
-  return path.relative(root, file).split(path.sep).join('/');
+  const norm = (p) => p.replace(/\\/g, '/');
+  const r = norm(root).replace(/\/$/, '');
+  const f = norm(file);
+  // Case-insensitive prefix match keeps Windows drive letters ("d:" vs "D:") from breaking paths.
+  if (f.toLowerCase().startsWith(r.toLowerCase() + '/')) return f.slice(r.length + 1);
+  return norm(path.relative(root, file));
 }
 
 export function isSourceFile(id) {
