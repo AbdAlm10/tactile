@@ -72,7 +72,7 @@ function readPkg() {
   }
 }
 
-function init() {
+async function init() {
   console.log(`\n  ${c.p('✦ Tactile')} ${c.d('v' + pkg.version)} — design your app by clicking it\n`);
   const pkgJson = readPkg();
   if (!pkgJson) {
@@ -80,12 +80,18 @@ function init() {
       console.log(`  This looks like a plain HTML site. No setup needed, just run:\n\n    ${c.b('npx tactile serve')}\n`);
       return;
     }
-    console.error('  No package.json here. Run this inside your project folder.');
+    const { suggestProjects } = await import('../src/find-projects.js');
+    if (!suggestProjects(cwd, (l) => console.log('  ' + l))) console.error('  No package.json here. Run this inside your project folder.');
     process.exit(1);
   }
   const deps = { ...pkgJson.dependencies, ...pkgJson.devDependencies };
   const vite = find(['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs']);
-  const next = find(['next.config.ts', 'next.config.mjs', 'next.config.js', 'next.config.mts', 'next.config.cjs']);
+  let next = find(['next.config.ts', 'next.config.mjs', 'next.config.js', 'next.config.mts', 'next.config.cjs']);
+  if (!next && deps.next) {
+    // Next works without a config file; create one.
+    next = path.join(cwd, 'next.config.mjs');
+    fs.writeFileSync(next, `/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nexport default nextConfig;\n`);
+  }
   const metro = find(['metro.config.js', 'metro.config.cjs']);
   const expo = Boolean(deps.expo || deps['react-native'] || metro);
   if (!vite && !next && !expo) {
@@ -93,7 +99,9 @@ function init() {
       console.log(`  No bundler found. For a plain HTML site run:\n\n    ${c.b('npx tactile serve')}\n`);
       return;
     }
-    console.error('  Could not find a Vite, Next.js or Expo/React Native setup here.');
+    const { suggestProjects } = await import('../src/find-projects.js');
+    if (!suggestProjects(cwd, (l) => console.log('  ' + l))) console.error('  Could not find a Vite, Next.js or Expo/React Native setup here.');
+    else console.log('  Then run this command again.');
     process.exit(1);
   }
 
@@ -132,7 +140,7 @@ function addGitignore() {
 
 switch (cmd) {
   case 'init':
-    init();
+    await init();
     break;
   case 'doctor': {
     const urlArg = args.find((a) => a.startsWith('--url='));

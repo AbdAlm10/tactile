@@ -40,7 +40,14 @@ export async function doctor({ cwd = process.cwd(), url, port = DEFAULT_PORT } =
     try { v = JSON.parse(fs.readFileSync(path.join(cwd, 'node_modules', 'next', 'package.json'), 'utf8')).version; } catch {}
     info(`Next.js ${v}${pkg.scripts?.dev ? `, dev script: "${pkg.scripts.dev}"` : ''}`);
   }
-  if (!configs.length) fail('No next/vite/metro config file found', 'Run this inside your project folder, or use `npx tactile serve` for plain HTML.');
+  if (!configs.length) {
+    fail('No next/vite/metro config file in this folder');
+    const { suggestProjects } = await import('./find-projects.js');
+    if (suggestProjects(cwd, (l) => info(l))) {
+      console.log('\n  Run install, `npx tactile init --no-install` and doctor from that folder.\n');
+      return;
+    }
+  }
   for (const f of configs) {
     const src = fs.readFileSync(path.join(cwd, f), 'utf8');
     if (/tactile-dev/.test(src)) ok(`${f} uses Tactile`);
