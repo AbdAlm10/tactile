@@ -120,10 +120,6 @@ export class MarkupOps {
     return text ? this.insertAttr(code, el, `style="${escAttr(text)}"`) : code;
   }
 
-  requireParent(parent, what) {
-    if (!parent) throw new UserError(`Can't ${what} this element.`);
-  }
-
   siblings(parent) {
     return parent.children.filter((c) => c.type === 'el');
   }
@@ -144,8 +140,7 @@ export class MarkupOps {
   }
 
   opDuplicate(code, abs, line, col) {
-    const { el, parent } = this.locate(code, abs, line, col);
-    this.requireParent(parent, 'duplicate');
+    const { el } = this.locate(code, abs, line, col);
     const text = code.slice(el.start, el.end);
     let ls = el.start;
     while (ls > 0 && /[ \t]/.test(code[ls - 1])) ls--;
@@ -156,7 +151,7 @@ export class MarkupOps {
 
   opMove(code, abs, line, col, dir) {
     const { el, parent } = this.locate(code, abs, line, col);
-    this.requireParent(parent, 'move');
+    if (!parent) throw new UserError('This element is the root of its component, so it has no siblings to move between. Select its parent.');
     const sibs = this.siblings(parent);
     const i = sibs.indexOf(el);
     const j = i + dir;

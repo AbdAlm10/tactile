@@ -43,3 +43,15 @@ test('providers are detected from the key and the newest model is picked', () =>
   assert.equal(chooseModel('anthropic', ['claude-sonnet-5-5', 'claude-opus-5-5']), 'claude-opus-5-5');
   assert.equal(chooseModel('xai', ['grok-3', 'grok-4', 'grok-2-image']), 'grok-4');
 });
+
+test('duplicate and move work on roots and inside expressions', async () => {
+  const code = `export const A = ({ open }) => (\n  <section>\n    <h1>t</h1>\n    {open && <b>x</b>}\n  </section>\n);\nexport const B = () => <p>root</p>;\n`;
+  const { editor, read } = setup(code);
+  const r = await editor.apply({ op: 'move', loc: at(code, '<b>'), dir: 'up' });
+  assert.match(read(), /<section>\n\s+\{open && <b>x<\/b>\}\n\s+<h1>t<\/h1>/);
+  assert.equal(r.newLoc, at(read(), '<b>'));
+  await editor.apply({ op: 'duplicate', loc: at(read(), '<p>') });
+  assert.match(read(), /=> <><p>root<\/p><p>root<\/p><\/>;/);
+  await editor.apply({ op: 'duplicate', loc: at(read(), '<b>') });
+  assert.match(read(), /open && <><b>x<\/b><b>x<\/b><\/>/);
+});

@@ -78,8 +78,10 @@ export class Editor {
     const ast = parseCode(code, abs);
     let el = null;
     let parent = null;
+    const parents = new Map();
     walk(ast.program, (n, p) => {
       if (el) return false;
+      parents.set(n, p);
       if (n.type === 'JSXElement' && n.openingElement.loc.start.line === line && n.openingElement.loc.start.column === col) {
         el = n;
         parent = p;
@@ -87,7 +89,7 @@ export class Editor {
       }
     });
     if (!el) throw new UserError('Could not find this element in the source. Was the file changed? Try again in a second.');
-    return { ast, el, parent };
+    return { ast, el, parent, parents };
   }
 
   async commit(abs, before, after, label) {
@@ -369,12 +371,6 @@ export class Editor {
 
   // ---------- structure ----------
 
-  requireJsxParent(parent, what) {
-    if (!isJsxParent(parent)) {
-      throw new UserError(`Can't ${what} this element: it is the root of a component or sits inside a JS expression. Select its parent, or ask AI.`);
-    }
-  }
-
   opDelete(code, abs, line, col) {
     const { el, parent } = this.locate(code, abs, line, col);
     // Component root or inside an expression (cond && <x/>, map(), ternary): render nothing instead.
@@ -394,8 +390,9 @@ export class Editor {
 
   opDuplicate(code, abs, line, col) {
     const { el, parent } = this.locate(code, abs, line, col);
-    this.requireJsxParent(parent, 'duplicate');
     const text = code.slice(el.start, el.end);
+    // Component root or inside an expression: wrap both copies in a fragment.
+    if (!isJsxParent(parent)) return splice(code, el.start, el.end, `<>${text}${text}</>`);
     let ls = el.start;
     while (ls > 0 && /[ \t]/.test(code[ls - 1])) ls--;
     const ownLine = ls === 0 || code[ls - 1] === '\n';
@@ -404,8 +401,15 @@ export class Editor {
   }
 
   opMove(code, abs, line, col, dir) {
-    const { el, parent } = this.locate(code, abs, line, col);
-    this.requireJsxParent(parent, 'move');
+    const { el: target, parent: directParent, parents } = this.locate(code, abs, line, col);
+    // Inside an expression ({open && <x/>}, map, ternary): move the whole {…} block among its siblings.
+    let el = target;
+    let parent = directParent;
+    while (parent && !isJsxParent(parent)) {
+      el = parent;
+      parent = parents.get(parent);
+    }
+    if (!parent) throw new UserError('This element is the root of its component, so it has no siblings to move between. Select its parent.');
     const sibs = parent.children.filter((c) => c.type === 'JSXElement' || c.type === 'JSXFragment' || (c.type === 'JSXExpressionContainer' && c.expression.type !== 'JSXEmptyExpression'));
     const i = sibs.indexOf(el);
     const j = i + dir;
@@ -414,7 +418,7 @@ export class Editor {
     const t1 = code.slice(first.start, first.end);
     const t2 = code.slice(second.start, second.end);
     const out = code.slice(0, first.start) + t2 + code.slice(first.end, second.start) + t1 + code.slice(second.end);
-    const newStart = dir < 0 ? first.start : first.start + t2.length + (second.start - first.end);
+    const newStart = (dir < 0 ? first.start : first.start + t2.length + (second.start - first.end)) + (target.start - el.start);
     const lc = lineCol(out, newStart);
     return { code: out, newLoc: `${this.resolveRel(abs)}:${lc.line}:${lc.col}` };
   }
