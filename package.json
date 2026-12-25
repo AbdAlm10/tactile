@@ -1,6 +1,6 @@
 {
   "name": "tactile-dev",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Design any web app by clicking it (React, Next.js, Vue, Svelte, HTML, React Native via Expo). Every visual edit is written straight back to your source code.",
   "type": "module",
   "license": "MIT",
@@ -24,7 +24,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js"
   },
   "keywords": [
     "visual-editing",
@@ -48,5 +49,11 @@
     "@anthropic-ai/sdk": "^1.18.0",
     "@babel/parser": "^7.29.0",
     "magic-string": "^1.4.5"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbdAlm10/tactile.git"
+  },
+  "homepage": "https://github.com/AbdAlm10/tactile#readme",
+  "bugs": "https://github.com/AbdAlm10/tactile/issues"
 }

@@ -54,6 +54,12 @@ Other keys: `↑` selects the parent, `Enter` edits text, `Esc` deselects / exit
 
 Plain edits are instant and need no AI and no internet. Only **Ask AI** uses an AI model.
 
+## Screen sizes, hover and your design tokens (Tailwind)
+
+At the top of the panel pick **what you are editing**: all screens or one breakpoint (`md ≥ 768px`), and the normal, hover, focus, pressed or dark state. The edit is written as `md:p-6` or `hover:bg-brand`, and every other class stays as it was. If another breakpoint hides your change at the current window size, Tactile tells you which one.
+
+Values that exist in your theme are written as your theme: 24px becomes `p-6`, your brand color becomes `bg-brand`. Tactile reads Tailwind 4 `@theme` blocks and Tailwind 3 `tailwind.config.*`, including custom breakpoints. Anything else is written exactly as you typed it (`p-[23px]`). Your own colors also show as swatches under each color field.
+
 ## AI setup
 
 Click **⚙** in Tactile's bottom bar and paste an API key from any supported provider: **OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, xAI Grok, DeepSeek or Mistral**. Tactile detects the provider from the key and picks that provider's strongest model automatically.
@@ -117,7 +123,7 @@ Run `npx tactile doctor` in your project folder while the dev server is running.
 ## Limits (for now)
 
 - Elements rendered from a list share one source line, so a style edit applies to every item (the panel shows `×N`).
-- Responsive/state classes (`md:text-xl`, `hover:…`) are kept as-is. Visual edits change the base style.
+- Screen-size and state edits need Tailwind and a plain class list; without them, use Ask AI.
 - A component's root element can't be deleted or moved from inside it. Select it where it's used, or use Ask AI.
 - One project at a time per port. Use `TACTILE_PORT` to run more.
 
@@ -126,6 +132,13 @@ Run `npx tactile doctor` in your project folder while the dev server is running.
 ```bash
 npm install
 npm test
+
+# browser tests of the editor
+npm ci --prefix examples/vite-react
+npm i --no-save playwright && npx playwright install chromium
+npm run test:browser
+
+# try it by hand
 cd examples/vite-react && npm install && npm run dev
 ```
 

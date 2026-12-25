@@ -115,12 +115,13 @@ function runClaudeCode(editor, ctx, req) {
   const prompt = `${buildPrompt(ctx, req)}
 
 Edit ${ctx.rel} (and only other files if strictly needed) to make this change. Do not run the dev server or install packages. Reply with one short sentence describing what you changed.`;
-  return claudeCode(editor, prompt, [ctx], `AI: ${req.prompt.slice(0, 40)}`);
+  return claudeCode(editor, prompt, `AI: ${req.prompt.slice(0, 40)}`);
 }
 
-/** Runs the `claude` CLI in the project; the files it may change are recorded for undo. */
-function claudeCode(editor, prompt, files, label) {
-  return new Promise((resolve, reject) => {
+/** Runs the `claude` CLI in the project. Every file it changes, adds or removes becomes one undo step. */
+async function claudeCode(editor, prompt, label) {
+  const before = await editor.snapshot();
+  const { status, stdout, stderr } = await new Promise((resolve, reject) => {
     const child = spawn('claude', ['-p', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,MultiEdit,Glob,Grep'], {
       cwd: editor.root,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -131,19 +132,16 @@ function claudeCode(editor, prompt, files, label) {
     child.stdout.on('data', (d) => (stdout += d));
     child.stderr.on('data', (d) => (stderr += d));
     child.on('error', (e) => reject(new UserError(`Could not start Claude Code: ${e.message}`)));
-    child.on('close', async (status) => {
-      if (status !== 0) return reject(new UserError(`Claude Code failed: ${(stderr || stdout).trim().slice(0, 300)}`));
-      const changes = [];
-      for (const f of files) changes.push({ abs: f.abs, before: f.code, after: await fs.readFile(f.abs, 'utf8') });
-      const real = changes.filter((c) => c.before !== c.after);
-      if (real.length) {
-        editor.undoStack.push({ files: real, label });
-        editor.redoStack = [];
-      }
-      resolve({ changed: true, message: stdout.trim().split('\n').pop() || 'Done' });
-    });
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+    child.stdin.on('error', () => {}); // it exited before reading the prompt; `close` reports why
     child.stdin.end(prompt);
   });
+  // Recorded even when it failed half way, so a partial edit can be undone too.
+  const changed = await editor.recordSince(before, label);
+  if (status !== 0) throw new UserError(`Claude Code failed: ${(stderr || stdout).trim().slice(0, 300)}`);
+  const message = stdout.trim().split('\n').pop();
+  if (!changed.length) throw new UserError(message || 'The AI made no changes.');
+  return { changed: true, message: message || 'Done' };
 }
 
 // ---------- numbered notes: several places, one request ----------
@@ -211,7 +209,7 @@ ${n.dom ? `How it renders now: ${JSON.stringify(n.dom)}` : ''}`);
 ${user}${shot ? `\n\nThe screenshot with the markers is at ${shot}. Read it first.` : ''}
 
 Edit the files to make every change. Do not run the dev server or install packages. Reply with one short sentence describing what you changed.`;
-    return claudeCode(editor, prompt, [...files.values()], label);
+    return claudeCode(editor, prompt, label);
   }
 
   const cred = activeCredentials();

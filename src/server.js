@@ -70,7 +70,9 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
 
     try {
       if (req.method === 'GET' && url.pathname === '/api/info') {
-        return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), aiLabel: aiLabel(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
+        const T = editor.tokens;
+        const theme = T && { breakpoints: T.breakpoints, colors: T.colors.filter((c) => c.project).slice(0, 24).map(({ name, hex }) => ({ name, hex })) };
+        return send(200, { version: VERSION, root, tailwind: editor.tailwind, theme, ai: detectAiMode(), aiLabel: aiLabel(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
       }
       if (req.method === 'GET' && url.pathname === '/api/check') {
         // Dry run used by `tactile doctor`: can this element be found in the source?
