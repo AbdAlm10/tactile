@@ -99,3 +99,7 @@ test('screen-size edits without Tailwind explain why they cannot be done', async
   await assert.rejects(new Editor(dir).apply({ op: 'style', loc: 'App.jsx:1:21', props: { padding: '8px' }, variant: 'md' }), /need Tailwind/);
   assert.equal(loadTokens(dir), null);
 });
+
+test('editing the top padding leaves px-4 in one piece', () => {
+  assert.equal(applyTailwind('px-4 py-2', { paddingTop: '4px' }), 'px-4 pb-2 pt-[4px]');
+});

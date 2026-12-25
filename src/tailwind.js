@@ -45,7 +45,7 @@ function sideGroups(k, name) {
       make: (v, T, rem) => space(`${k}${t}`, v, T, rem),
       expand: (c) => {
         const m = new RegExp(`^(-?)${k}([xy]?)-(.+)$`).exec(c);
-        return m ? AXIS[m[2]].map((s) => `${m[1]}${k}${s}-${m[3]}`) : [c];
+        return m && AXIS[m[2]].includes(t) ? AXIS[m[2]].map((s) => `${m[1]}${k}${s}-${m[3]}`) : [c];
       },
     };
   }
@@ -60,7 +60,7 @@ function borderSideGroups() {
       make: (v, T) => named(`border-${t}`, T?.borderWidthName(v), v),
       expand: (c) => {
         const m = /^border(?:-([xy]))?(-.+)?$/.exec(c);
-        return m && isBorderWidth(c) ? AXIS[m[1] || ''].map((s) => `border-${s}${m[2] || ''}`) : [c];
+        return m && isBorderWidth(c) && AXIS[m[1] || ''].includes(t) ? AXIS[m[1] || ''].map((s) => `border-${s}${m[2] || ''}`) : [c];
       },
     };
   }

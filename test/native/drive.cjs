@@ -32,6 +32,7 @@ const until = async (fn, what) => {
   await tap(title);
   await until(() => named('Increase Size'), 'panel');
   seen.panel = app.all().filter((n) => n.viewName === 'RCTText').map(app.text).find((s) => /^App\.js:\d+$/.test(s));
+  await until(() => app.all().some((n) => n.props.testID === 'tactile-outline'), 'outline around the element');
   await press('Increase Size');
   await until(() => /fontSize: 29/.test(source()), 'font size in the source');
   seen.size = true;

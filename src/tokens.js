@@ -59,7 +59,7 @@ function resolveVars(value, vars, depth = 0) {
   return next === value ? value : resolveVars(next, vars, depth + 1);
 }
 
-const empty = (version) => ({ version, spacing: { step: null, names: [] }, colors: [], fontSize: [], radius: [], leading: [], opacity: null, borderWidth: null, breakpoints: {} });
+const empty = (version) => ({ version, spacing: { step: null, names: [] }, colors: [], fontSize: [], radius: [], leading: [], ratios: [], opacity: null, borderWidth: null, breakpoints: {} });
 
 function loadV4(root, dir) {
   const theme = new Map(); // name -> { value, project }
@@ -91,6 +91,7 @@ function loadV4(root, dir) {
       const hex = toHex(v);
       if (hex) T.colors.push({ name: m[1], hex, project, semantic: value.includes('var(') });
     } else if (/--/.test(k)) continue; // --text-xl--line-height
+    else if ((m = /^leading-(.+)$/.exec(k)) && /^\d*\.?\d+$/.test(v)) T.ratios.push({ name: m[1], n: Number(v) });
     else if ((m = /^(spacing|text|radius|leading|breakpoint)-(.+)$/.exec(k))) {
       const px = toPx(v);
       if (px === null) continue;
@@ -137,6 +138,7 @@ function loadV3(root, dir) {
   T.spacing.names = list(theme.spacing);
   T.fontSize = list(theme.fontSize);
   T.radius = list(theme.borderRadius);
+  T.ratios = Object.entries(theme.lineHeight || {}).filter(([, v]) => /^\d*\.?\d+$/.test(v)).map(([name, v]) => ({ name, n: Number(v) }));
   T.leading = list(theme.lineHeight).filter((x) => x.px > 0);
   T.opacity = new Set(Object.keys(theme.opacity || {}));
   T.borderWidth = new Set(Object.keys(theme.borderWidth || {}));
@@ -170,6 +172,7 @@ function lookups(T) {
     },
     fontSizeName: (v, rem = REM) => byPx(T.fontSize, v, rem),
     leadingName(v, rem = REM) {
+      if (/^\d*\.?\d+$/.test(String(v))) return T.ratios.find((r) => r.n === Number(v))?.name ?? null; // 1.5 -> normal
       const named = byPx(T.leading, v, rem);
       return named ?? (T.version === 4 && parse(v) > 0 ? this.space(v, rem) : null);
     },

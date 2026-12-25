@@ -76,10 +76,13 @@ export function pickAt(root, x, y, done, hook = globalThis.__REACT_DEVTOOLS_GLOB
   }
 }
 
-const instanceOf = (fiber) => {
+/** Calls back with (x, y, width, height, pageX, pageY). React Native creates a view's public instance only when a ref asks for it, so ask the renderer. */
+function measureFiber(fiber, done) {
   const node = hostOf(fiber)?.stateNode;
-  return node?.canonical?.publicInstance || node;
-};
+  const fabric = globalThis.nativeFabricUIManager;
+  if (node?.node && fabric?.measure) fabric.measure(node.node, done);
+  else (node?.canonical?.publicInstance || node)?.measure?.(done);
+}
 const textOf = (fiber) => {
   const kids = [].concat(propsOf(fiber).children ?? []);
   return kids.length && kids.every((k) => typeof k === 'string' || typeof k === 'number') ? kids.join('') : null;
@@ -157,6 +160,12 @@ function Overlay({ appRef }) {
   const [busy, setBusy] = React.useState(false);
   const [, redraw] = React.useReducer((n) => n + 1, 0);
   const origin = React.useRef({ x: 0, y: 0 });
+  // The keyboard would cover a panel at the bottom, and with it the field being typed in.
+  const [typing, setTyping] = React.useState(false);
+  React.useEffect(() => {
+    const subs = [RN.Keyboard.addListener('keyboardDidShow', () => setTyping(true)), RN.Keyboard.addListener('keyboardDidHide', () => setTyping(false))];
+    return () => subs.forEach((x) => x.remove());
+  }, []);
 
   const say = (msg) => setNote(msg);
   React.useEffect(() => {
@@ -170,7 +179,7 @@ function Overlay({ appRef }) {
 
   // Keep the outline on the element while the app scrolls or Fast Refresh applies an edit.
   const measure = React.useCallback((hit) => {
-    instanceOf(hit.fiber)?.measure?.((x, y, width, height, px, py) => {
+    measureFiber(hit.fiber, (x, y, width, height, px, py) => {
       const frame = { left: px - origin.current.x, top: py - origin.current.y, width, height };
       setSel((cur) => (cur && cur.fiber === hit.fiber && JSON.stringify(cur.frame) !== JSON.stringify(frame) ? { ...cur, frame } : cur));
     });
@@ -216,10 +225,10 @@ function Overlay({ appRef }) {
   };
 
   const screen = RN.Dimensions.get('window').height;
-  const atTop = Boolean(sel?.frame && sel.frame.top + sel.frame.height / 2 > screen / 2);
+  const atTop = typing || Boolean(sel?.frame && sel.frame.top + sel.frame.height / 2 > screen / 2);
   return h(View, { style: StyleSheet.absoluteFill, pointerEvents: 'box-none' },
     on && h(View, { style: StyleSheet.absoluteFill, onStartShouldSetResponder: () => true, onResponderRelease: touch, testID: 'tactile-touch' }),
-    on && sel?.frame && h(View, { pointerEvents: 'none', style: [s.outline, sel.frame] }),
+    on && sel?.frame && h(View, { pointerEvents: 'none', testID: 'tactile-outline', style: [s.outline, sel.frame] }),
     note ? h(View, { pointerEvents: 'none', style: s.toast, accessibilityLiveRegion: 'polite' }, h(Text, { style: s.btnText }, note)) : null,
     on && sel && h(Panel, { key: sel.loc, sel, busy, run, atTop, onParent: parent, onClose: () => setSel(null) }),
     !sel && h(View, { style: s.dock },
