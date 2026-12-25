@@ -28,7 +28,7 @@ Then run your dev server as usual (`npm run dev`), open the app and press **Alt+
 | **Next.js** (App & Pages Router, Turbopack & webpack, Next 13+) | `npx tactile init` |
 | **Vite**: React, Vue, Svelte, Solid, Preact, plain HTML | `npx tactile init` |
 | **SvelteKit**, Astro, Remix and other Vite-based SSR frameworks | add `tactile()` to Vite plugins |
-| **React Native / Expo** (edit in the web build, changes apply to iOS/Android too) | `npx tactile init`, then `npx expo start` and press `w` |
+| **React Native / Expo** (edit inside the Android emulator, the iOS simulator or the web build) | `npx tactile init`, then `npx expo start` and press `a`, `i` or `w` |
 | **Plain HTML/CSS sites** (no build tool) | `npx tactile serve` |
 
 Styles are written the way your project already writes them: **Tailwind** classes (v3/v4, also inside `cn()`/`clsx()`), `style={{}}` in JSX, `style="..."` in HTML/Vue/Svelte, and `[styles.x, { ... }]` with unitless numbers in React Native.
@@ -101,7 +101,11 @@ const { withTactile } = require('tactile-dev/metro')
 module.exports = withTactile(getDefaultConfig(__dirname))
 ```
 
-Editing happens in the web build (needs `react-native-web`, which Expo includes). The edits go to your React Native source, so the iOS and Android apps update too.
+**In the Android emulator or iOS simulator:** press **✦ Edit** at the bottom of the app (or *Tactile: edit* in the dev menu), then tap an element. You can change text, size, colors, spacing, order, duplicate, delete, undo, or ask the AI. The panel is part of the development build only; release bundles contain nothing of Tactile. It needs React Native's New Architecture (the only one since 0.82). Screens that React Native shows in a separate native window, such as `<Modal>`, are not covered yet: edit those in the web build.
+
+Requests from other devices on your network are refused, because the editor writes to your source. For a physical phone on a network you trust: `withTactile(config, { allowDevices: true })`. A phone connected with `adb reverse` works without it.
+
+**In the web build** you get the full editor (needs `react-native-web`, which Expo includes). Every edit goes to your React Native source, so all platforms update. Apps written in Swift, Kotlin or Flutter are not supported.
 
 ## How it works
 
@@ -137,6 +141,10 @@ npm test
 npm ci --prefix examples/vite-react
 npm i --no-save playwright && npx playwright install chromium
 npm run test:browser
+
+# the in-app editor, on real Android and iOS bundles with a simulated native side
+npm ci --prefix examples/rn
+npm run test:native
 
 # try it by hand
 cd examples/vite-react && npm install && npm run dev

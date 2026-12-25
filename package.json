@@ -14,7 +14,8 @@
       "require": "./src/next.cjs"
     },
     "./package.json": "./package.json",
-    "./metro": "./src/metro.cjs"
+    "./metro": "./src/metro.cjs",
+    "./native": "./src/native.js"
   },
   "files": [
     "bin",
@@ -25,7 +26,8 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:browser": "node --test test/browser/*.test.js"
+    "test:browser": "node --test test/browser/*.test.js",
+    "test:native": "node --test test/native/native.test.js"
   },
   "keywords": [
     "visual-editing",
