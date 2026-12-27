@@ -5,7 +5,8 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { parseCode, walk, ATTR, isReactNativeCode } from './transform.js';
-import { applyTailwind, canHandle } from './tailwind.js';
+import { applyTailwind, canHandle, isVariant, keepAt, otherVariants } from './tailwind.js';
+import { loadTokens } from './tokens.js';
 
 import { UserError } from './errors.js';
 import { MarkupOps } from './markup-editor.js';
@@ -16,6 +17,12 @@ export { UserError };
 
 const IGNORE_DIRS = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', '.turbo', '.vercel', 'coverage', '.cache', '.svelte-kit', '.nuxt', '.output', '.astro', '.expo']);
 const SOURCE_RE = /\.(jsx|tsx|js|ts|mjs|vue|svelte|astro|html)$/;
+
+const SNAPSHOT_RE = /\.([mc]?[jt]sx?|vue|svelte|astro|html|css|scss|sass|less|json|mdx?)$/;
+
+// A file that does not exist is `null` in undo history.
+const readOrNull = (abs) => fs.readFile(abs, 'utf8').catch(() => null);
+const writeOrRemove = (abs, code) => (code === null ? fs.rm(abs, { force: true }) : fs.mkdir(path.dirname(abs), { recursive: true }).then(() => fs.writeFile(abs, code)));
 
 const LONGHANDS = {
   padding: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
@@ -102,10 +109,26 @@ export class Editor {
   async commit(abs, before, after, label) {
     if (before === after) return false;
     await fs.writeFile(abs, after);
-    this.undoStack.push({ abs, before, after, label });
+    this.record({ abs, before, after, label });
+    return true;
+  }
+
+  /** While `this.trial` is set (by the page check), the edit can be taken back with undo({ discard: trial }). */
+  record(step) {
+    if (this.trial) step.trial = { id: this.trial, redo: this.redoStack };
+    this.undoStack.push(step);
     if (this.undoStack.length > 300) this.undoStack.shift();
     this.redoStack = [];
-    return true;
+  }
+
+  /** Runs edits as a trial: see record(). */
+  async asTrial(id, fn) {
+    this.trial = typeof id === 'string' && id ? id : null;
+    try {
+      return await fn();
+    } finally {
+      this.trial = null;
+    }
   }
 
   /** One undo step covering several files (AI edits that touch more than one file). */
@@ -113,25 +136,57 @@ export class Editor {
     const real = changes.filter((c) => c.before !== c.after);
     if (!real.length) return false;
     for (const c of real) await fs.writeFile(c.abs, c.after);
-    this.undoStack.push({ files: real, label });
-    if (this.undoStack.length > 300) this.undoStack.shift();
-    this.redoStack = [];
+    this.record({ files: real, label });
     return true;
   }
 
-  async undo() {
+  /** Every source, style and text file of the project, so edits made by an outside agent can be undone. */
+  async snapshot() {
+    const files = new Map();
+    const visit = async (dir, depth) => {
+      if (depth > 12) return;
+      for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (!e.name.startsWith('.') && !IGNORE_DIRS.has(e.name)) await visit(p, depth + 1);
+        } else if (e.isFile() && SNAPSHOT_RE.test(e.name)) {
+          const st = await fs.stat(p).catch(() => null);
+          if (st && st.size < 2e6) files.set(p, await fs.readFile(p, 'utf8'));
+        }
+      }
+    };
+    await visit(this.root, 0);
+    return files;
+  }
+
+  /** Records everything that changed since `before` (a snapshot) as one undo step. Returns the changed paths. */
+  async recordSince(before, label) {
+    const now = await this.snapshot();
+    const files = [];
+    for (const [abs, after] of now) if (before.get(abs) !== after) files.push({ abs, before: before.get(abs) ?? null, after });
+    for (const [abs, code] of before) if (!now.has(abs)) files.push({ abs, before: code, after: null });
+    if (files.length) {
+      this.record({ files, label });
+    }
+    return files.map((f) => f.abs);
+  }
+
+  /** `discard`: the id of a trial edit to take back without offering it for redo. */
+  async undo({ discard } = {}) {
+    if (discard && this.undoStack.at(-1)?.trial?.id !== discard) throw new UserError('Another edit was made during the check, so the check stopped. Your edit was kept.');
     const h = this.undoStack.pop();
     if (!h) throw new UserError('Nothing to undo');
     const files = h.files || [h];
     for (const f of files) {
-      if ((await fs.readFile(f.abs, 'utf8')) !== f.after) {
+      if ((await readOrNull(f.abs)) !== f.after) {
         this.undoStack = [];
         this.redoStack = [];
         throw new UserError(`${path.relative(this.root, f.abs)} changed outside Tactile, so undo history was cleared.`);
       }
     }
-    for (const f of files) await fs.writeFile(f.abs, f.before);
-    this.redoStack.push(h);
+    for (const f of files) await writeOrRemove(f.abs, f.before);
+    if (discard) this.redoStack = h.trial.redo;
+    else this.redoStack.push(h);
     return { message: `Undid: ${h.label}` };
   }
 
@@ -140,12 +195,12 @@ export class Editor {
     if (!h) throw new UserError('Nothing to redo');
     const files = h.files || [h];
     for (const f of files) {
-      if ((await fs.readFile(f.abs, 'utf8')) !== f.before) {
+      if ((await readOrNull(f.abs)) !== f.before) {
         this.redoStack = [];
         throw new UserError('File changed outside Tactile, so redo history was cleared.');
       }
     }
-    for (const f of files) await fs.writeFile(f.abs, f.after);
+    for (const f of files) await writeOrRemove(f.abs, f.after);
     this.undoStack.push(h);
     return { message: `Redid: ${h.label}` };
   }
@@ -166,9 +221,18 @@ export class Editor {
         break;
       }
       case 'style': {
-        const r = impl.opStyle(before, abs, line, col, req.props || {});
+        const opts = this.styleOptions(req);
+        // `also`: more elements of this file that get the same style, as one edit. The last one in the file
+        // goes first, because an edit moves everything behind it on the same line.
+        const places = [{ line, col }, ...(req.also || []).slice(0, 50).map((l) => this.resolve(l))];
+        if (places.some((p) => p.abs && p.abs !== abs)) throw new UserError('Invalid element location');
+        places.sort((x, y) => y.line - x.line || y.col - x.col);
+        let r = { code: before };
+        for (const p of places) r = impl.opStyle(r.code, abs, p.line, p.col, req.props || {}, opts);
         after = r.code;
         extra.strategy = r.strategy;
+        // md:/hover: classes that also set these properties and may win over this edit.
+        if (r.overrides?.length) extra.overrides = r.overrides;
         break;
       }
       case 'delete':
@@ -190,6 +254,7 @@ export class Editor {
         throw new UserError(`Unknown operation: ${op}`);
     }
     const changed = await this.commit(abs, before, after, `${op} in ${path.relative(this.root, abs)}`);
+    if (this.trial && !changed) throw new UserError('No style changes');
     return { changed, ...extra };
   }
 
@@ -285,12 +350,55 @@ export class Editor {
 
   // ---------- style ----------
 
-  opStyle(code, abs, line, col, props) {
+  get tokens() {
+    return this.tailwind ? loadTokens(this.root) : null;
+  }
+
+  /** `variant`: "" for the base style, or a Tailwind variant such as "md", "hover" or "md:hover". */
+  styleOptions(req) {
+    const variant = String(req.variant || '');
+    if (!isVariant(variant)) throw new UserError('Unknown screen size or state.');
+    if (variant && !this.tailwind) throw new UserError('Screen-size and hover styles need Tailwind CSS in this project. Ask AI instead.');
+    const keepFrom = String(req.keepFrom || '');
+    if (keepFrom && !this.tokens?.breakpoints[keepFrom]) throw new UserError('Unknown screen size or state.');
+    return { variant, keepFrom, inPlace: Boolean(this.trial), tokens: this.tokens, rem: Number(req.rem) || undefined };
+  }
+
+  /** An inline value beats every class, so before adding md:p-6 the inline padding becomes a normal class. */
+  inlineToClass(code, abs, line, col, props, opts) {
+    const { el } = this.locate(code, abs, line, col);
+    const attr = el.openingElement.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'style');
+    const obj = attr?.value?.type === 'JSXExpressionContainer' && attr.value.expression.type === 'ObjectExpression' ? attr.value.expression : null;
+    const moved = {};
+    for (const p of obj?.properties || []) {
+      const key = p.type === 'ObjectProperty' && !p.computed ? p.key.name || p.key.value : null;
+      if (!(key in props)) continue;
+      if (p.value.type !== 'NumericLiteral' && p.value.type !== 'StringLiteral') throw new UserError('This style is computed in code. Ask AI to change it for one screen size.');
+      moved[key] = p.value.type === 'NumericLiteral' && !/^(opacity|fontWeight|lineHeight)$/.test(key) ? `${p.value.value}px` : String(p.value.value);
+    }
+    return Object.keys(moved).length ? this.opStyle(code, abs, line, col, moved, { ...opts, variant: '' }).code : code;
+  }
+
+  opStyle(code, abs, line, col, props, opts = {}) {
+    const { variant = '' } = opts;
+    if (variant) {
+      const bad = Object.keys(props).find((k) => !canHandle(camel(k)));
+      if (bad) throw new UserError('This property can only be changed for all screen sizes.');
+      if (this.classTarget(this.locate(code, abs, line, col).el).unsupported) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      code = this.inlineToClass(code, abs, line, col, props, opts);
+    }
+    if (opts.keepFrom) {
+      const { lit, unsupported } = this.classTarget(this.locate(code, abs, line, col).el);
+      const kept = !unsupported && lit ? keepAt(code.slice(lit.start + 1, lit.end - 1), Object.keys(props).map(camel), opts.keepFrom, opts.tokens.breakpoints) : null;
+      if (kept === null) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      code = splice(code, lit.start + 1, lit.end - 1, kept);
+    }
+    let overrides = [];
     let entries = Object.entries(props).map(([k, v]) => [camel(k), v === undefined ? null : v]);
     if (!entries.length) throw new UserError('No style changes');
     // Icon components (lucide, react-icons, heroicons…) take a size prop: change that.
     const w = props.width;
-    if (w && w === props.height && !isMarkupFile(abs)) {
+    if (w && w === props.height && !variant && !isMarkupFile(abs)) {
       const { el } = this.locate(code, abs, line, col);
       const attr = el.openingElement.attributes.find((a) => a.type === 'JSXAttribute' && a.name.name === 'size');
       const v = attr && (attr.value?.type === 'JSXExpressionContainer' ? attr.value.expression : attr.value);
@@ -319,9 +427,10 @@ export class Editor {
       if (cls.lit) {
         const a = cls.lit.start + 1;
         const b = cls.lit.end - 1;
-        code = splice(code, a, b, applyTailwind(code.slice(a, b), twProps));
+        overrides = otherVariants(code.slice(a, b), Object.keys(twProps), variant);
+        code = splice(code, a, b, applyTailwind(code.slice(a, b), twProps, opts));
       } else {
-        const next = applyTailwind('', twProps);
+        const next = applyTailwind('', twProps, opts);
         if (next) code = splice(code, el.openingElement.name.end, el.openingElement.name.end, ` className="${next}"`);
       }
       // An inline style would override the class, so drop the same keys there.
@@ -333,7 +442,7 @@ export class Editor {
       for (const l of LONGHANDS[k]) if (!(l in styleProps)) styleProps[l] = null;
     }
     for (const [k, v] of Object.entries(styleProps)) code = this.setStyleProp(code, abs, line, col, k, v, false);
-    return { code, strategy };
+    return { code, strategy, overrides };
   }
 
   classTarget(el) {

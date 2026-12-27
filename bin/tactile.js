@@ -158,6 +158,16 @@ switch (cmd) {
     });
     break;
   }
+  case 'audit': {
+    const { auditCommand } = await import('../src/audit-cli.js');
+    process.exitCode = await auditCommand(args);
+    break;
+  }
+  case 'mcp': {
+    const { mcpCommand } = await import('../src/mcp.js');
+    await mcpCommand({ version: pkg.version });
+    break;
+  }
   case '-v':
   case '--version':
     console.log(pkg.version);
@@ -170,6 +180,9 @@ switch (cmd) {
     npx tactile init            set up Tactile (Vite, Next.js, Expo / React Native)
     npx tactile init --no-install
     npx tactile serve [folder]  plain HTML/CSS sites: serve with the editor + live reload
+    npx tactile audit <url>     measure a page at 3 widths and list formatting problems
+    npx tactile audit <url> --fix   fix them in your code, each fix measured again
+    npx tactile mcp             the same for coding agents (MCP server)
     npx tactile doctor          something not working? run while the dev server runs
 
   ${c.b('Then')}

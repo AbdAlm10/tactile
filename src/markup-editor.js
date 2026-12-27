@@ -2,7 +2,7 @@
 // Same contract as the JSX operations in editor.js.
 import { UserError } from './errors.js';
 import { parseMarkup, markupRange, walkMarkup, lineColAt } from './markup.js';
-import { applyTailwind, canHandle } from './tailwind.js';
+import { applyTailwind, canHandle, keepAt, otherVariants } from './tailwind.js';
 import { ATTR } from './transform.js';
 
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
@@ -51,7 +51,8 @@ export class MarkupOps {
     return splice(code, a, b, lead + escText(value) + trail);
   }
 
-  opStyle(code, abs, line, col, props) {
+  opStyle(code, abs, line, col, props, opts = {}) {
+    let overrides = [];
     const entries = Object.entries(props);
     let strategy = 'style';
     const tw = {};
@@ -61,20 +62,41 @@ export class MarkupOps {
     const clsOk = !cls || (!cls.dynamic && cls.valueStart !== undefined);
     for (const [k, v] of entries) (this.editor.tailwind && clsOk && canHandle(k) ? tw : css)[k] = v;
 
+    if (opts.keepFrom) {
+      const kept = cls && clsOk ? keepAt(cls.value, Object.keys(props), opts.keepFrom, opts.tokens.breakpoints) : null;
+      if (kept === null) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      code = splice(code, cls.valueStart, cls.valueEnd, kept);
+    }
+    if (opts.variant) {
+      if (!clsOk) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      if (Object.keys(css).length) throw new UserError('This property can only be changed for all screen sizes.');
+      // An inline value beats every class, so it becomes a normal class before md:… is added.
+      const st = this.attr(el, 'style');
+      const moved = {};
+      for (const part of st && !st.dynamic && st.value ? st.value.split(';') : []) {
+        const i = part.indexOf(':');
+        const key = part.slice(0, i).trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        if (i > 0 && key in props) moved[key] = part.slice(i + 1).trim();
+      }
+      if (Object.keys(moved).length) code = this.opStyle(code, abs, line, col, moved, { ...opts, variant: '' }).code;
+    }
+
     if (Object.keys(tw).length) {
       strategy = 'tailwind';
       const { el } = this.locate(code, abs, line, col);
       const c = this.attr(el, 'class') || this.attr(el, 'className');
-      if (c) code = splice(code, c.valueStart, c.valueEnd, applyTailwind(c.value, tw));
-      else {
-        const next = applyTailwind('', tw);
+      if (c) {
+        overrides = otherVariants(c.value, Object.keys(tw), opts.variant);
+        code = splice(code, c.valueStart, c.valueEnd, applyTailwind(c.value, tw, opts));
+      } else {
+        const next = applyTailwind('', tw, opts);
         if (next) code = this.insertAttr(code, el, `class="${next}"`);
       }
       // Inline style would win over the class, so drop the same properties there.
       code = this.setStyle(code, abs, line, col, Object.fromEntries(Object.keys(tw).map((k) => [k, null])), true);
     }
     if (Object.keys(css).length) code = this.setStyle(code, abs, line, col, css, false);
-    return { code, strategy };
+    return { code, strategy, overrides };
   }
 
   setStyle(code, abs, line, col, props, onlyIfPresent) {

@@ -1,6 +1,6 @@
 /* Tactile in-page editor. Plain JS, no dependencies, isolated in a shadow root. */
 (() => {
-  if (window.__tactileLoaded) return;
+  if (window.__tactileLoaded || window.name === 'tactile-audit') return; // the page check opens hidden copies of the page
   window.__tactileLoaded = true;
 
   const script = document.querySelector('script[data-tactile-token]');
@@ -9,7 +9,7 @@
   const API = new URL(script.src).origin;
   const ATTR = 'data-tactile';
   const LS_KEY = 'tactile:on';
-  const VERSION = '0.6.0'; // kept equal to package.json by a test
+  const VERSION = '0.7.0'; // kept equal to package.json by a test
   const LANG_KEY = 'tactile:lang';
 
   // ---------------- language ----------------
@@ -110,6 +110,69 @@
     'Remove': 'إزالة',
     'none': 'بلا',
     'mixed': 'مختلط',
+    'Screen size to edit': 'مقاس الشاشة المراد تعديله',
+    'State to edit': 'الحالة المراد تعديلها',
+    'All screens': 'كل الشاشات',
+    'Normal': 'عادي',
+    'Hover': 'عند المرور',
+    'Focus': 'عند التركيز',
+    'Pressed': 'عند الضغط',
+    'Dark mode': 'الوضع الداكن',
+    'Style edits apply to {x} only.': 'تعديلات التنسيق تطبَّق على {x} فقط.',
+    'This window is narrower than {n}px, so you will not see the change until you widen it.': 'النافذة أضيق من {n} بكسل، فلن ترى التعديل حتى توسّعها.',
+    'You will see the change when the element is in this state.': 'سترى التعديل عندما يكون العنصر في هذه الحالة.',
+    'Project color': 'لون من المشروع',
+    'Decrease': 'إنقاص',
+    'Increase': 'زيادة',
+    'Element properties': 'خصائص العنصر',
+    'The page reloaded while a fix was being measured, so the fix was taken back.': 'أُعيد تحميل الصفحة أثناء قياس إصلاح، فتم التراجع عنه.',
+    'Check': 'فحص',
+    'Page check': 'فحص الصفحة',
+    'Check this page on phone, tablet and desktop, and fix what is wrong': 'افحص الصفحة على الجوال والتابلت والكمبيوتر وأصلح الأخطاء',
+    'Checking on phone, tablet and desktop…': 'جارٍ الفحص على الجوال والتابلت والكمبيوتر…',
+    'Trying a fix and measuring it…': 'جارٍ تجربة حل وقياسه…',
+    'Nothing found. This page looks fine at {w}px.': 'لا توجد مشاكل. الصفحة سليمة على {w} بكسل.',
+    '{n} found': 'عدد المشاكل: {n}',
+    'Fix': 'إصلاح',
+    'Fix all': 'إصلاح الكل',
+    'Fix with AI': 'إصلاح بالذكاء الاصطناعي',
+    'Check again': 'إعادة الفحص',
+    'Show': 'إظهار',
+    'needs {x}': 'المطلوب {x}',
+    'Fixed and measured again: {n}': 'تم إصلاحه وقياسه من جديد: {n}',
+    'Not fixed: {n}. Nothing was changed for these.': 'لم يُصلَح: {n}. لم يتغيّر شيء بسببها.',
+    'No safe fix found. {n} tried, none passed the check.': 'لم أجد حلاً آمناً. جُرّب {n} ولم ينجح أي منها.',
+    'Every fix is measured on all three sizes and kept only if it works and breaks nothing else.': 'كل إصلاح يُقاس على المقاسات الثلاثة، ولا يبقى إلا إذا نجح ولم يخرّب شيئاً آخر.',
+    'A matter of taste. Nothing is changed for you.': 'مسألة ذوق، ولن يتغيّر شيء تلقائياً.',
+    'The page scrolls sideways': 'الصفحة تتحرك بالعرض',
+    'Text sticks out of its box': 'النص يخرج من صندوقه',
+    'Text is cut off': 'النص مقصوص',
+    'Text is squeezed into a narrow column': 'النص محشور في عمود ضيق',
+    'Image does not load': 'الصورة لا تظهر',
+    'Image is stretched': 'الصورة ممطوطة',
+    'Too small to tap': 'أصغر من أن يُضغط بسهولة',
+    'Text is too small': 'النص صغير جداً',
+    'Lines are too close together': 'الأسطر متقاربة جداً',
+    'Lines are too long to read comfortably': 'الأسطر أطول من أن تُقرأ براحة',
+    'Texts in one row do not line up': 'نصوص الصف الواحد غير متحاذية',
+    'Text is hard to read on its background': 'النص صعب القراءة على خلفيته',
+    'Letter spacing breaks joined Arabic letters': 'تباعد الحروف يفكّك الحروف العربية المتصلة',
+    'Arabic text runs left to right': 'النص العربي اتجاهه من اليسار إلى اليمين',
+    'One item differs from its neighbours': 'عنصر مختلف عن العناصر المجاورة',
+    'Spacing is off the scale': 'مسافة خارج السلّم المعتمد',
+    'Purple-blue gradient, a very common template look': 'تدرّج بنفسجي/أزرق: شكل قوالب شائع جداً',
+    'Gradient text, a very common template look': 'نص بتدرّج لوني: شكل قوالب شائع جداً',
+    'Emoji used as icons': 'رموز إيموجي بدل الأيقونات',
+    'Row of identical icon + title + text cards': 'صف بطاقات متطابقة (أيقونة + عنوان + نص)',
+    'Another edit was made during the check, so the check stopped. Your edit was kept.': 'حصل تعديل آخر أثناء الفحص فتوقف الفحص. تعديلك محفوظ.',
+    'The page took too long to load for checking.': 'تأخرت الصفحة بالتحميل أثناء الفحص.',
+    'This page does not allow being shown in a frame, so it cannot be checked here. Try "npx tactile audit".': 'هذه الصفحة تمنع عرضها داخل إطار، فلا يمكن فحصها هنا. جرّب "npx tactile audit".',
+    'Page editor toolbar': 'شريط محرر الصفحة',
+    'Unknown screen size or state.': 'مقاس شاشة أو حالة غير معروفة.',
+    'Screen-size and hover styles need Tailwind CSS in this project. Ask AI instead.': 'تنسيقات الشاشات والحالات تحتاج Tailwind CSS في هذا المشروع. اطلب من الذكاء الاصطناعي بدلاً من ذلك.',
+    'This style is computed in code. Ask AI to change it for one screen size.': 'هذا التنسيق محسوب بالكود. اطلب من الذكاء الاصطناعي تعديله لمقاس واحد.',
+    'This property can only be changed for all screen sizes.': 'هذه الخاصية تُعدَّل لكل الشاشات فقط.',
+    'The classes of this element are computed in code. Ask AI to change it.': 'أصناف هذا العنصر محسوبة بالكود. اطلب من الذكاء الاصطناعي تعديله.',
     // toasts and server messages
     'Text updated': 'تم تحديث النص',
     'Moved up': 'تم التحريك للأعلى',
@@ -154,6 +217,7 @@
     'Invalid JSON': 'بيانات غير صالحة',
   };
   const AR_RE = [
+    [/^Saved, but (.+): sets this at the current window size\. Pick it at the top of the panel to change what you see\.$/, 'تم الحفظ، لكن $1: هو الذي يحدّد هذا في مقاس النافذة الحالي. اختره من أعلى اللوحة لتغيير ما تراه.'],
     [/^Deleted <(.+)>$/, 'تم حذف <$1>'],
     [/^(.+) updated$/, 'تم تحديث $1'],
     [/^Undid: (\w+) in (.+)$/, 'تم التراجع عن تعديل في $2'],
@@ -205,6 +269,8 @@
     canUndo: false,
     canRedo: false,
     mode: 'edit', // or 'notes'
+    screen: '', // '' = every screen size, or a breakpoint name: md
+    pseudo: '', // '' = normal, or hover / focus / active / dark
   };
 
   // ---------------- api ----------------
@@ -323,6 +389,13 @@
   .head a:hover { text-decoration: underline; }
   .x { all: unset; position: absolute; inset-inline-end: 10px; top: 10px; cursor: pointer; color: var(--tx4); font-size: 16px; padding: 2px 6px; border-radius: 6px; }
   .x:hover { background: var(--hov); color: var(--strong); }
+  .scope { display: flex; gap: 6px; margin-top: 8px; }
+  .scope select { padding: 4px 6px; font-size: 11px; } .scope select.set { border-color: var(--ac); color: var(--strong); }
+  .scope-hint { margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--warn-tx); }
+  .brand { display: flex; flex-wrap: wrap; gap: 4px; margin-block: -2px 8px; margin-inline: 78px 0; }
+  .brand button { all: unset; cursor: pointer; width: 16px; height: 16px; border-radius: 4px; box-shadow: 0 0 0 1px var(--sw); }
+  button:focus-visible, .sh:focus-visible, .brand button:focus-visible, .dock button:focus-visible, .btn:focus-visible, .x:focus-visible, .seg button:focus-visible, .num button:focus-visible { outline: 2px solid var(--ac2); outline-offset: 1px; }
+  @media (prefers-reduced-motion: reduce) { .box, .toast, .chev { transition: none; animation: none; } }
   .sec { border-bottom: 1px solid var(--hov); }
   .sec:last-child { border-bottom: 0; }
   .sec.dragging { opacity: .5; }
@@ -366,6 +439,14 @@
   .pin { position: fixed; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 4px; background: var(--ac); color: #fff; font: 700 12px/24px ui-sans-serif, system-ui, sans-serif;
          text-align: center; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; transform: rotate(0); direction: ltr; }
   .pin.focus { box-shadow: 0 0 0 2px #fff, 0 0 0 5px color-mix(in srgb, var(--ac) 45%, transparent), 0 4px 12px rgba(0,0,0,.35); }
+  .checks { width: 380px !important; }
+  .checks ul { list-style: none; margin: 0 0 10px; padding: 0; }
+  .checks li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--hov); }
+  .checks li > i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #64748b; }
+  .checks li > i.error { background: #ef4444; } .checks li > i.warn { background: #f59e0b; } .checks li > i.fixed { background: #22c55e; }
+  .checks li > div { flex: 1; min-width: 0; line-height: 1.45; color: var(--tx); }
+  .checks li small { display: block; font-size: 11px; color: var(--tx4); overflow-wrap: anywhere; }
+  .checks li .btn { flex: none; }
   .notes { position: fixed; bottom: 70px; inset-inline-end: 16px; width: 320px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; pointer-events: auto;
            background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
   .notes .nh { padding: 12px 14px 8px; position: relative; }
@@ -381,7 +462,7 @@
   .notes .nf .chk { display: flex; align-items: center; gap: 6px; color: var(--tx3); cursor: pointer; }
   .notes .nf .row2 { display: flex; gap: 6px; } .notes .nf .row2 .btn { flex: 1; }
   .empty { color: var(--tx5); padding: 8px 0 2px; line-height: 1.5; }
-  :host(.capturing) .panel, :host(.capturing) .notes, :host(.capturing) .dock, :host(.capturing) .toasts, :host(.capturing) .settings, :host(.capturing) .help, :host(.capturing) .box { display: none !important; }
+  :host(.capturing) .panel, :host(.capturing) .notes, :host(.capturing) .dock, :host(.capturing) .toasts, :host(.capturing) .settings, :host(.capturing) .checks, :host(.capturing) .help, :host(.capturing) .box { display: none !important; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   input[type=text], input[type=number], input[type=password], textarea, select {
     width: 100%; background: var(--field); color: var(--tx); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font-size: 12px; outline: none; }
@@ -438,11 +519,12 @@
     <div class="sels"></div>
     <div class="pins"></div>
     <div class="notes" hidden></div>
-    <div class="panel" hidden></div>
-    <div class="settings" hidden></div>
-    <div class="toasts"></div>
+    <div class="panel" role="region" hidden></div>
+    <div class="settings" role="dialog" hidden></div>
+    <div class="settings checks" role="dialog" hidden></div>
+    <div class="toasts" role="status" aria-live="polite"></div>
     <div class="help" hidden></div>
-    <div class="dock"></div>`;
+    <div class="dock" role="toolbar"></div>`;
   const $ = (s) => root.querySelector(s);
   const hoverBox = $('.hover');
   const selsLayer = $('.sels');
@@ -451,6 +533,21 @@
   const toasts = $('.toasts');
   const help = $('.help');
   const settingsEl = $('.settings');
+  /** Names icon-only controls for screen readers and exposes pressed/expanded state. Runs after each render. */
+  function a11y(box) {
+    box.querySelectorAll('button[title]:not([aria-label]), input[title]:not([aria-label])').forEach((n) => n.setAttribute('aria-label', n.title));
+    box.querySelectorAll('.row').forEach((row) => {
+      const name = row.querySelector('label')?.textContent.trim();
+      row.querySelectorAll('input, select, .seg').forEach((n) => n.getAttribute('aria-label') || n.setAttribute('aria-label', name));
+      row.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-label', `${t(b.dataset.step.startsWith('-') ? 'Decrease' : 'Increase')} ${name}`));
+    });
+    box.querySelectorAll('.seg').forEach((g) => g.setAttribute('role', 'group'));
+    box.querySelectorAll('.sh').forEach((h) => {
+      h.setAttribute('role', 'button');
+      h.tabIndex = 0;
+      h.setAttribute('aria-expanded', String(!h.parentElement.classList.contains('collapsed')));
+    });
+  }
   const renderHelp = () => (help.textContent = t('Click any element to edit it · double-click text to rewrite it · Esc to exit'));
   renderHelp();
 
@@ -471,18 +568,124 @@
       ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(tr(state.connError))}">${t('⚠ Not connected')}</button>` : ''}
       ${state.on ? `<span class="sep"></span>
       <button data-a="notes" class="${state.mode === 'notes' ? 'active' : ''}" title="${t('Numbered notes: mark places on the page, write a change next to each number, send them all to the AI (Alt+N)')}">① ${t('Notes')}${notes.length ? ` <span class="badge">${notes.length}</span>` : ''}</button>
+      <button data-a="check" title="${t('Check this page on phone, tablet and desktop, and fix what is wrong')}">◎ ${t('Check')}</button>
       <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="${t('Undo (Ctrl/Cmd+Z)')}">${t('↶ Undo')}</button>
       <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="${t('Redo (Ctrl/Cmd+Shift+Z)')}">↷</button>
       ${aiLabel ? `<span class="sep"></span><span style="padding:0 8px;color:#8a84a3" title="${t('AI edits run through {x}', { x: aiLabel })}">✦ ${aiLabel}</span>` : ''}` : ''}`;
+    dock.setAttribute('aria-label', t('Page editor toolbar'));
+    dock.querySelector('[data-a="toggle"]').setAttribute('aria-pressed', String(state.on));
+    a11y(dock);
   }
   dock.addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'toggle') setOn(!state.on);
     if (a === 'notes') setMode(state.mode === 'notes' ? 'edit' : 'notes');
+    if (a === 'check') checksEl.hidden ? openChecks() : closeChecks();
     if (a === 'undo') undo();
     if (a === 'redo') redo();
     if (a === 'conn') toast(`${state.connError} — run "npx tactile doctor" in your project folder for details.`, 'err');
     if (a === 'settings') settingsEl.hidden ? openSettings() : (settingsEl.hidden = true);
+  });
+
+  // ---------------- page check ----------------
+  const checksEl = $('.checks');
+  const checks = { session: null, issues: [], results: new Map(), busy: '' };
+  function loadAudit() {
+    return window.__tactileAudit ? Promise.resolve() : new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = API + '/audit.js';
+      s.onload = () => (s.remove(), resolve());
+      s.onerror = () => reject(new Error('Cannot reach the Tactile server (port 7331)'));
+      document.head.append(s);
+    });
+  }
+  async function openChecks() {
+    settingsEl.hidden = true;
+    help.hidden = true;
+    checksEl.hidden = false;
+    checks.results.clear();
+    await withChecks('Checking on phone, tablet and desktop…', async () => {
+      await loadAudit();
+      checks.session ||= new window.__tactileAudit.Session({ api });
+      checks.issues = await (checks.session.views ? checks.session.refresh() : checks.session.run());
+    });
+  }
+  function closeChecks() {
+    checksEl.hidden = true;
+    if (checks.busy) return; // finishes the fix it is measuring, then cleans up in withChecks
+    checks.session?.close();
+    checks.session = null;
+  }
+  async function withChecks(label, fn) {
+    if (checks.busy) return;
+    checks.busy = label;
+    renderChecks();
+    try {
+      await flushStyle();
+      await fn();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+    checks.busy = '';
+    if (checksEl.hidden) closeChecks();
+    else renderChecks();
+  }
+  const fixChecks = (only, ai) => withChecks('Trying a fix and measuring it…', async () => {
+    await checks.session.refresh();
+    const results = await checks.session.fixAll({ only, ai });
+    for (const r of results) checks.results.set(r.id, r);
+    checks.issues = checks.session.issues;
+    const fixed = results.filter((r) => r.status === 'fixed').length;
+    if (fixed) toast(t('Fixed and measured again: {n}', { n: fixed }));
+    if (results.length > fixed) toast(t('Not fixed: {n}. Nothing was changed for these.', { n: results.length - fixed }), 'err');
+  });
+  function renderChecks() {
+    checksEl.setAttribute('aria-label', t('Page check'));
+    checksEl.setAttribute('aria-busy', String(Boolean(checks.busy)));
+    const off = checks.busy ? 'disabled' : '';
+    const place = (loc) => `<span dir="ltr">${esc((loc || '').replace(/:\d+$/, ''))}</span>`;
+    const row = (i) => {
+      const r = checks.results.get(i.id);
+      const failed = r && r.status === 'open';
+      const button = i.level === 'advice' || !i.loc ? '' : failed ? (state.info?.ai ? `<button class="btn" data-c="ai" data-id="${esc(i.id)}" ${off}>${t('Fix with AI')}</button>` : '') : `<button class="btn" data-c="fix" data-id="${esc(i.id)}" ${off}>${t('Fix')}</button>`;
+      return `<li><i class="${i.level}"></i><div>${t(i.title)}${i.value ? ` <b dir="ltr">${esc(i.value)}</b>` : ''}${i.need ? ` (${t('needs {x}', { x: esc(i.need) })})` : ''}
+        <small>${place(i.loc)} · <span dir="ltr">${i.widths.join(', ')}px</span>${i.text ? ` · “${esc(i.text.slice(0, 40))}”` : ''}</small>
+        ${failed ? `<small>${t('No safe fix found. {n} tried, none passed the check.', { n: r.tried.length })}${r.hint ? `<br>${esc(r.hint)}` : ''}</small>` : ''}${i.level === 'advice' ? `<small>${t('A matter of taste. Nothing is changed for you.')}</small>` : ''}</div>
+        ${i.loc ? `<button class="btn" data-c="show" data-loc="${esc(i.loc)}">${t('Show')}</button>` : ''}${button}</li>`;
+    };
+    const fixed = [...checks.results.values()].filter((r) => r.status === 'fixed');
+    const scroll = checksEl.scrollTop;
+    checksEl.innerHTML = `
+      <button class="x" data-c="close" title="${t('Close (Esc)')}">✕</button>
+      <h3>◎ ${t('Page check')}</h3>
+      <p>${checks.busy ? `<span class="spin"></span> ${t(checks.busy)}` : checks.issues.length ? t('{n} found', { n: checks.issues.length }) + '. ' + t('Every fix is measured on all three sizes and kept only if it works and breaks nothing else.') : t('Nothing found. This page looks fine at {w}px.', { w: `<span dir="ltr">${(window.__tactileAudit?.WIDTHS || []).join(', ')}</span>` })}</p>
+      <ul>${fixed.map((r) => `<li><i class="fixed"></i><div>✓ ${t(window.__tactileAudit.RULES[r.rule].title)}<small>${place(r.loc)}</small></div></li>`).join('')}${checks.issues.map(row).join('')}</ul>
+      <div class="btns">
+        ${checks.issues.some((i) => i.level !== 'advice' && i.loc && !checks.results.has(i.id)) ? `<button class="btn primary" data-c="all" ${off}>${t('Fix all')}</button>` : ''}
+        <button class="btn" data-c="again" ${off}>${t('Check again')}</button>
+      </div>`;
+    checksEl.scrollTop = scroll;
+    a11y(checksEl);
+  }
+  checksEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    const { c, id, loc } = b.dataset;
+    if (c === 'close') closeChecks();
+    if (c === 'again') openChecks();
+    if (c === 'all') fixChecks();
+    if (c === 'fix') fixChecks([id]);
+    if (c === 'ai') fixChecks([id], true);
+    if (c === 'show') {
+      const el = instances(loc)[0];
+      if (!el) return;
+      select(el);
+      el.scrollIntoView({ block: 'center' });
+    }
+  });
+  checksEl.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') closeChecks();
   });
 
   // ---------------- settings ----------------
@@ -494,7 +697,7 @@
       return toast(e.message, 'err');
     }
     settingsEl.innerHTML = `
-      <button class="x" data-s="close">✕</button>
+      <button class="x" data-s="close" title="${t('Close (Esc)')}">✕</button>
       <h3>${t('✦ Settings')}</h3>
       <label class="field"><span>${t('Theme')}</span><select data-s="theme">
         ${['dark', 'light', 'auto'].map((v) => `<option value="${v}" ${look.theme === v ? 'selected' : ''}>${t({ dark: 'Dark', light: 'Light', auto: 'Same as system' }[v])}</option>`).join('')}
@@ -527,6 +730,8 @@
         <button class="btn primary" data-s="save">${t('Save')}</button>
         ${cfg.hasKey ? `<button class="btn danger" data-s="remove">${t('Remove key')}</button>` : ''}
       </div>`;
+    settingsEl.setAttribute('aria-label', t('✦ Settings'));
+    a11y(settingsEl);
     settingsEl.hidden = false;
     help.hidden = true;
     settingsEl.querySelector('[data-s="key"]').focus();
@@ -768,8 +973,9 @@
       <button data-step="${step}" data-k="${key}">+</button></div></div>`;
   }
   function colorField(key, label) {
+    const brand = state.info?.theme?.colors || [];
     return `<div class="row"><label>${label}</label><div class="color"><input type="color" data-k="${key}"><input type="text" dir="ltr" data-k="${key}" data-color placeholder="${t('none')}">
-      <button data-clear="${key}" title="${t('Remove')}">✕</button></div></div>`;
+      <button data-clear="${key}" title="${t('Remove')}">✕</button></div></div>${brand.length ? `<div class="brand">${brand.map((c) => `<button data-token="${key}" data-hex="${c.hex}" style="background:${c.hex}" title="${esc(t('Project color'))}: ${esc(c.name)}"></button>`).join('')}</div>` : ''}`;
   }
   const minis = (keys, marks) =>
     `<div class="minis" dir="ltr">${keys.map((k, i) => `<label class="mini" title="${esc(k)}"><i>${marks[i]}</i><input type="number" data-k="${k}"></label>`).join('')}</div>`;
@@ -778,7 +984,7 @@
   // ---------------- panel sections (order and visibility are yours to change) ----------------
   const SECTIONS = {
     text: { title: 'Text', show: (el) => el.textContent.trim().length > 0 && el.textContent.length < 2000,
-      body: () => `<textarea data-text rows="2"></textarea><div class="hint">${t('Enter to apply · or double-click the text on the page')}</div>` },
+      body: () => `<textarea data-text rows="2" aria-label="${t('Text')}"></textarea><div class="hint">${t('Enter to apply · or double-click the text on the page')}</div>` },
     typography: { title: 'Typography', body: () => `
         ${numField('fontSize', t('Size'))}
         <div class="row"><label>${t('Weight')}</label><select data-k="fontWeight">
@@ -834,6 +1040,25 @@
   })();
   const saveLayout = () => localStorage.setItem('tactile:layout', JSON.stringify(layout));
 
+  // ---------------- screen size and state being edited ----------------
+  const PSEUDO = { hover: 'Hover', focus: 'Focus', active: 'Pressed', dark: 'Dark mode' };
+  const breakpoints = () => Object.entries(state.info?.theme?.breakpoints || {}).sort((a, b) => a[1] - b[1]);
+  const variant = () => [state.screen, state.pseudo].filter(Boolean).join(':');
+  const minWidth = (name) => state.info?.theme?.breakpoints[name];
+  /** Whether styles of a variant like "md" or "md:hover" show on screen right now (states count as not showing). */
+  const showsNow = (v) => v.split(':').every((x) => (x === '' ? true : minWidth(x) !== undefined && matchMedia(`(min-width: ${minWidth(x)}px)`).matches));
+  function scopeBar() {
+    if (!state.info?.theme) return '';
+    const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+    const v = variant();
+    const hint = !v ? '' : state.screen && !showsNow(state.screen) ? t('This window is narrower than {n}px, so you will not see the change until you widen it.', { n: minWidth(state.screen) })
+      : state.pseudo ? t('You will see the change when the element is in this state.') : t('Style edits apply to {x} only.', { x: `${state.screen} (≥ ${minWidth(state.screen)}px)` });
+    return `<div class="scope">
+        <select data-scope="screen" class="${state.screen ? 'set' : ''}" aria-label="${t('Screen size to edit')}" title="${t('Screen size to edit')}">${opt('', t('All screens'), state.screen)}${breakpoints().map(([n, px]) => opt(n, `${n} ≥ ${px}px`, state.screen)).join('')}</select>
+        <select data-scope="pseudo" class="${state.pseudo ? 'set' : ''}" aria-label="${t('State to edit')}" title="${t('State to edit')}">${opt('', t('Normal'), state.pseudo)}${Object.entries(PSEUDO).map(([k, l]) => opt(k, t(l), state.pseudo)).join('')}</select>
+      </div>${hint ? `<div class="scope-hint">${esc(hint)}</div>` : ''}`;
+  }
+
   function renderPanel() {
     const s = state.sel;
     if (!s) return;
@@ -848,6 +1073,7 @@
         <div class="t">&lt;${esc(tag)}&gt; ${count > 1 ? `<span class="pill" title="${t('Rendered {n} times from the same line, e.g. in a list. Edits apply to all.', { n: count })}">×${count}</span>` : ''}</div>
         <a dir="ltr" href="${esc(vscode)}" title="${t('Open in VS Code')}">${esc(p.file)}:${p.line}</a>
         <button class="x" data-a="close" title="${t('Deselect (Esc)')}">✕</button>
+        ${scopeBar()}
       </div>
       ${layout.order
         .filter((k) => !layout.hidden[k] && (!SECTIONS[k].show || SECTIONS[k].show(el)))
@@ -857,6 +1083,8 @@
         .join('')}`;
     panel.hidden = false;
     panel.scrollTop = scroll;
+    panel.setAttribute('aria-label', t('Element properties'));
+    a11y(panel);
     refreshPanelValues(true);
   }
 
@@ -935,7 +1163,10 @@
       if (inp.type === 'number' && v === '') inp.placeholder = t('mixed');
     });
     panel.querySelectorAll('[data-seg]').forEach((seg) => {
-      seg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === vals[seg.dataset.seg]));
+      seg.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.v === vals[seg.dataset.seg]);
+        b.setAttribute('aria-pressed', String(b.dataset.v === vals[seg.dataset.seg]));
+      });
     });
     const ta = panel.querySelector('[data-text]');
     if (ta && (force || ta !== active)) ta.value = s.el.textContent.trim();
@@ -991,10 +1222,11 @@
       queueStyle('borderStyle', 'solid');
     }
     const value = cssValue(key, raw);
-    preview(s.loc, key, value);
-    if (!pendingStyle || pendingStyle.loc !== s.loc) {
+    const v = variant();
+    if (showsNow(v)) preview(s.loc, key, value);
+    if (!pendingStyle || pendingStyle.loc !== s.loc || pendingStyle.variant !== v) {
       flushStyle();
-      pendingStyle = { loc: s.loc, props: {} };
+      pendingStyle = { loc: s.loc, variant: v, props: {} };
     }
     pendingStyle.props[key] = value;
     clearTimeout(styleTimer);
@@ -1006,7 +1238,11 @@
     pendingStyle = null;
     if (!job) return;
     try {
-      await api('/api/edit', { op: 'style', loc: job.loc, props: job.props });
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const res = await api('/api/edit', { op: 'style', loc: job.loc, props: job.props, variant: job.variant, rem });
+      // md:p-8 beats the p-6 that was just written: say so instead of looking broken.
+      const winner = (res.overrides || []).filter((v) => showsNow(v) && (!job.variant || minWidth(v) > (minWidth(job.variant) || 0))).pop();
+      if (winner && showsNow(job.variant)) toast(`Saved, but ${winner}: sets this at the current window size. Pick it at the top of the panel to change what you see.`, 'err');
       // Once the dev server hot-reloads, the real styles take over from the preview.
       afterReload(() => {
         clearPreviews();
@@ -1508,6 +1744,7 @@
       layout.collapsed[k] = !layout.collapsed[k];
       saveLayout();
       tog.parentElement.classList.toggle('collapsed', layout.collapsed[k]);
+      tog.setAttribute('aria-expanded', String(!layout.collapsed[k]));
       return;
     }
     const b = e.target.closest('button');
@@ -1520,13 +1757,21 @@
       queueStyle(b.dataset.k, inp.value);
       return;
     }
+    if (b.dataset.token) {
+      queueStyle(b.dataset.token, b.dataset.hex);
+      panel.querySelectorAll(`[data-k="${b.dataset.token}"]`).forEach((inp) => (inp.value = b.dataset.hex));
+      return;
+    }
     if (b.dataset.clear) {
       queueStyle(b.dataset.clear, null);
       return;
     }
     if (b.parentElement?.dataset.seg) {
       queueStyle(b.parentElement.dataset.seg, b.dataset.v);
-      b.parentElement.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+      b.parentElement.querySelectorAll('button').forEach((x) => {
+        x.classList.toggle('active', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
       return;
     }
     switch (b.dataset.a) {
@@ -1553,6 +1798,13 @@
   });
   panel.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.scope) {
+      flushStyle();
+      state[t.dataset.scope] = t.value;
+      renderPanel();
+      panel.querySelector(`[data-scope="${t.dataset.scope}"]`).focus();
+      return;
+    }
     if (t.dataset.color !== undefined) {
       const v = t.value.trim();
       if (!v) return queueStyle(t.dataset.k, null);
@@ -1566,7 +1818,10 @@
   panel.addEventListener('keydown', (e) => {
     const t = e.target;
     e.stopPropagation();
-    if (t.dataset.text !== undefined && e.key === 'Enter' && !e.shiftKey) {
+    if (t.dataset.toggle && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      t.click();
+    } else if (t.dataset.text !== undefined && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const el = state.sel.el;
       commitText(t.value.trim(), el.textContent.trim(), snapshotText(el));
@@ -1617,6 +1872,12 @@
       }
       renderDock();
       if (state.sel) renderPanel();
+      // The page went away while a fix was being measured: nobody knows if it works, so it goes back.
+      const pending = sessionStorage.getItem('tactile:trial');
+      if (pending) {
+        sessionStorage.removeItem('tactile:trial');
+        api('/api/undo', { discard: pending }).then(() => toast('The page reloaded while a fix was being measured, so the fix was taken back.', 'err'), () => {});
+      }
     })
     .catch((e) => {
       state.connError = /fetch/i.test(e.message) ? 'Cannot reach the Tactile server (port 7331)' : e.message;

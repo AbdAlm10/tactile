@@ -28,7 +28,7 @@ Then run your dev server as usual (`npm run dev`), open the app and press **Alt+
 | **Next.js** (App & Pages Router, Turbopack & webpack, Next 13+) | `npx tactile init` |
 | **Vite**: React, Vue, Svelte, Solid, Preact, plain HTML | `npx tactile init` |
 | **SvelteKit**, Astro, Remix and other Vite-based SSR frameworks | add `tactile()` to Vite plugins |
-| **React Native / Expo** (edit in the web build, changes apply to iOS/Android too) | `npx tactile init`, then `npx expo start` and press `w` |
+| **React Native / Expo** (edit inside the Android emulator, the iOS simulator or the web build) | `npx tactile init`, then `npx expo start` and press `a`, `i` or `w` |
 | **Plain HTML/CSS sites** (no build tool) | `npx tactile serve` |
 
 Styles are written the way your project already writes them: **Tailwind** classes (v3/v4, also inside `cn()`/`clsx()`), `style={{}}` in JSX, `style="..."` in HTML/Vue/Svelte, and `[styles.x, { ... }]` with unitless numbers in React Native.
@@ -53,6 +53,40 @@ Styles are written the way your project already writes them: **Tailwind** classe
 Other keys: `↑` selects the parent, `Enter` edits text, `Esc` deselects / exits.
 
 Plain edits are instant and need no AI and no internet. Only **Ask AI** uses an AI model.
+
+## Screen sizes, hover and your design tokens (Tailwind)
+
+At the top of the panel pick **what you are editing**: all screens or one breakpoint (`md ≥ 768px`), and the normal, hover, focus, pressed or dark state. The edit is written as `md:p-6` or `hover:bg-brand`, and every other class stays as it was. If another breakpoint hides your change at the current window size, Tactile tells you which one.
+
+Values that exist in your theme are written as your theme: 24px becomes `p-6`, your brand color becomes `bg-brand`. Tactile reads Tailwind 4 `@theme` blocks and Tailwind 3 `tailwind.config.*`, including custom breakpoints. Anything else is written exactly as you typed it (`p-[23px]`). Your own colors also show as swatches under each color field.
+
+## Page check: find formatting problems and fix them
+
+Press **◎ Check** in the Tactile bar. The page is measured at 375, 768 and 1440 px, and you get a list with the measured value and the source line of each problem: sideways scrolling, text that overflows, is cut off or squeezed, low contrast, small tap targets, tiny or cramped text, stretched or missing images, spacing off the scale, items that differ from their neighbours, texts that do not line up, and Arabic text with the wrong direction or broken letter spacing.
+
+**Fix** and **Fix all** need no AI. Candidates come from your own theme (colors, spacing, breakpoints). Each one is tried on hidden copies of the page, written to your source, and measured again at every width. It stays only if the problem is gone and nothing else got worse; otherwise it is taken back. When a problem exists on small screens only, larger screens keep their layout (`grid-cols-3` becomes `grid-cols-1 md:grid-cols-3`). Light text is never turned dark or the other way round: when only a new section color would help, you get a suggestion and decide yourself. What has no safe fix is left alone, or can go to the AI, whose edit has to pass the same check.
+
+Some findings are only a matter of taste, such as purple gradients or rows of identical cards. They are marked as advice: they say a look is common, not that a page was made by AI, and nothing is changed for you.
+
+```bash
+npx tactile audit http://localhost:5173                 # list the problems (also works on pages without Tactile)
+npx tactile audit http://localhost:5173 --fix           # fix them in your code
+npx tactile audit http://localhost:5173 --shots=shots   # also save screenshots
+```
+
+Other options: `--json`, `--md`, `--widths=375,1440`, `--strict` (warnings count too), `--ai` (with `--fix`), `--baseline=old.json` (only new problems count). The exit code is 1 when errors are found. It uses the project's Playwright or Puppeteer.
+
+**For coding agents** (Claude Code, Cursor and others that support MCP), so they can see and correct what they build:
+
+```bash
+claude mcp add tactile -- npx tactile mcp
+```
+
+Tools: `check_page`, `fix_issues`, `verify` (what changed after the agent's own edits) and `locate` (which line draws this element).
+
+**On pull requests:** [`examples/github-check.yml`](examples/github-check.yml) posts the findings and before/after screenshots.
+
+What it does not see: hover and focus states, pages behind steps it does not click through, text on pictures or gradients, and whether a design is good.
 
 ## AI setup
 
@@ -95,7 +129,11 @@ const { withTactile } = require('tactile-dev/metro')
 module.exports = withTactile(getDefaultConfig(__dirname))
 ```
 
-Editing happens in the web build (needs `react-native-web`, which Expo includes). The edits go to your React Native source, so the iOS and Android apps update too.
+**In the Android emulator or iOS simulator:** press **✦ Edit** at the bottom of the app (or *Tactile: edit* in the dev menu), then tap an element. You can change text, size, colors, spacing, order, duplicate, delete, undo, or ask the AI. The panel is part of the development build only; release bundles contain nothing of Tactile. It needs React Native's New Architecture (the only one since 0.82). Screens that React Native shows in a separate native window, such as `<Modal>`, are not covered yet: edit those in the web build.
+
+Requests from other devices on your network are refused, because the editor writes to your source. For a physical phone on a network you trust: `withTactile(config, { allowDevices: true })`. A phone connected with `adb reverse` works without it.
+
+**In the web build** you get the full editor (needs `react-native-web`, which Expo includes). Every edit goes to your React Native source, so all platforms update. Apps written in Swift, Kotlin or Flutter are not supported.
 
 ## How it works
 
@@ -117,7 +155,7 @@ Run `npx tactile doctor` in your project folder while the dev server is running.
 ## Limits (for now)
 
 - Elements rendered from a list share one source line, so a style edit applies to every item (the panel shows `×N`).
-- Responsive/state classes (`md:text-xl`, `hover:…`) are kept as-is. Visual edits change the base style.
+- Screen-size and state edits need Tailwind and a plain class list; without them, use Ask AI.
 - A component's root element can't be deleted or moved from inside it. Select it where it's used, or use Ask AI.
 - One project at a time per port. Use `TACTILE_PORT` to run more.
 
@@ -126,6 +164,17 @@ Run `npx tactile doctor` in your project folder while the dev server is running.
 ```bash
 npm install
 npm test
+
+# browser tests of the editor
+npm ci --prefix examples/vite-react
+npm i --no-save playwright && npx playwright install chromium
+npm run test:browser
+
+# the in-app editor, on real Android and iOS bundles with a simulated native side
+npm ci --prefix examples/rn
+npm run test:native
+
+# try it by hand
 cd examples/vite-react && npm install && npm run dev
 ```
 

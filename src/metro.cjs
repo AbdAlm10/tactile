@@ -5,9 +5,10 @@
 //   const { withTactile } = require('tactile-dev/metro');
 //   module.exports = withTactile(getDefaultConfig(__dirname));
 //
-// Then open the web build (press "w" in Expo) and use Tactile there. Edits are
-// written to your React Native source, so iOS/Android pick them up too.
+// Then edit in the Android emulator or iOS simulator (✦ Edit button), or in the web build
+// (press "w" in Expo). Edits are written to your React Native source, so every platform updates.
 const path = require('node:path');
+const { tactileProxy } = require('./metro-proxy.cjs');
 
 function withTactile(config, options = {}) {
   if (process.env.NODE_ENV === 'production' || process.env.TACTILE === '0') return config;
@@ -22,11 +23,26 @@ function withTactile(config, options = {}) {
 
   import('./server.js').then((m) => m.startServer({ root, port })).catch((e) => console.error('[tactile]', e));
 
+  const proxy = tactileProxy(port, options);
+  const enhance = config.server && config.server.enhanceMiddleware;
+  // Linked or hoisted installs: let Metro read the overlay file, which lives outside the project then.
+  const outside = path.relative(root, __dirname).startsWith('..');
+  const nodeModules = outside ? path.dirname(path.dirname(require.resolve('react-native/package.json', { paths: [root] }))) : '';
+
   return {
     ...config,
+    ...(outside && { watchFolders: [...(config.watchFolders || []), __dirname] }),
+    resolver: { ...config.resolver, ...(outside && { nodeModulesPaths: [...((config.resolver && config.resolver.nodeModulesPaths) || []), nodeModules] }) },
+    server: {
+      ...config.server,
+      enhanceMiddleware(middleware, server) {
+        const next = enhance ? enhance(middleware, server) : middleware;
+        return (req, res, done) => proxy(req, res, () => next(req, res, done));
+      },
+    },
     transformer: { ...config.transformer, babelTransformerPath: path.join(__dirname, 'metro-transformer.cjs') },
-    // Our transform output depends on the token/port, so keep Metro's cache keyed on it.
-    cacheVersion: `${config.cacheVersion || ''}tactile-${port}`,
+    // Our transform output depends on the version and port, so keep Metro's cache keyed on it.
+    cacheVersion: `${config.cacheVersion || ''}tactile-${require('../package.json').version}-${port}`,
   };
 }
 

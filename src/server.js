@@ -14,6 +14,7 @@ import { getToken, overlayUrl, DEFAULT_PORT } from './token.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OVERLAY = path.join(here, '..', 'overlay', 'overlay.js');
+const AUDIT = path.join(here, '..', 'overlay', 'audit.js');
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
 
 export { getToken, overlayUrl, DEFAULT_PORT };
@@ -52,9 +53,9 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
     }
     const url = new URL(req.url, 'http://localhost');
 
-    if (req.method === 'GET' && url.pathname === '/overlay.js') {
+    if (req.method === 'GET' && (url.pathname === '/overlay.js' || url.pathname === '/audit.js')) {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(fs.readFileSync(OVERLAY, 'utf8'));
+      res.end(fs.readFileSync(url.pathname === '/audit.js' ? AUDIT : OVERLAY, 'utf8'));
       return;
     }
 
@@ -70,7 +71,14 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
 
     try {
       if (req.method === 'GET' && url.pathname === '/api/info') {
-        return send(200, { version: VERSION, root, tailwind: editor.tailwind, ai: detectAiMode(), aiLabel: aiLabel(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
+        const T = editor.tokens;
+        const theme = T && { breakpoints: T.breakpoints, colors: T.colors.filter((c) => c.project).slice(0, 24).map(({ name, hex }) => ({ name, hex })) };
+        return send(200, { version: VERSION, root, tailwind: editor.tailwind, theme, ai: detectAiMode(), aiLabel: aiLabel(), canUndo: editor.undoStack.length > 0, canRedo: editor.redoStack.length > 0 });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/theme') {
+        // Everything the page check may choose from when it looks for a fix.
+        const T = editor.tokens;
+        return send(200, { theme: T && { breakpoints: T.breakpoints, spacing: T.spacing.step || 4, palette: T.colors.map(({ name, hex, project }) => ({ name, hex, project })) } });
       }
       if (req.method === 'GET' && url.pathname === '/api/check') {
         // Dry run used by `tactile doctor`: can this element be found in the source?
@@ -98,10 +106,10 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
       let result;
       switch (url.pathname) {
         case '/api/edit':
-          result = await serial(() => editor.apply(body));
+          result = await serial(() => editor.asTrial(body.trial, () => editor.apply(body)));
           break;
         case '/api/ai':
-          result = await serial(() => runAi(editor, body));
+          result = await serial(() => editor.asTrial(body.trial, () => runAi(editor, body)));
           break;
         case '/api/ai-notes':
           result = await serial(() => runAiNotes(editor, body));
@@ -121,7 +129,7 @@ export function startServer({ root, port = DEFAULT_PORT, quiet = false } = {}) {
           break;
         }
         case '/api/undo':
-          result = await serial(() => editor.undo());
+          result = await serial(() => editor.undo({ discard: body.discard }));
           break;
         case '/api/redo':
           result = await serial(() => editor.redo());
