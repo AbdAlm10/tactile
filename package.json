@@ -25,8 +25,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "test:browser": "node --test test/browser/*.test.js",
+    "test": "node scripts/test.js",
+    "test:browser": "node scripts/test.js test/browser",
     "test:native": "node --test test/native/native.test.js"
   },
   "keywords": [
