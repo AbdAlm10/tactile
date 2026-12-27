@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { parseCode, walk, ATTR, isReactNativeCode } from './transform.js';
-import { applyTailwind, canHandle, isVariant, otherVariants } from './tailwind.js';
+import { applyTailwind, canHandle, isVariant, keepAt, otherVariants } from './tailwind.js';
 import { loadTokens } from './tokens.js';
 
 import { UserError } from './errors.js';
@@ -109,10 +109,26 @@ export class Editor {
   async commit(abs, before, after, label) {
     if (before === after) return false;
     await fs.writeFile(abs, after);
-    this.undoStack.push({ abs, before, after, label });
+    this.record({ abs, before, after, label });
+    return true;
+  }
+
+  /** While `this.trial` is set (by the page check), the edit can be taken back with undo({ discard: trial }). */
+  record(step) {
+    if (this.trial) step.trial = { id: this.trial, redo: this.redoStack };
+    this.undoStack.push(step);
     if (this.undoStack.length > 300) this.undoStack.shift();
     this.redoStack = [];
-    return true;
+  }
+
+  /** Runs edits as a trial: see record(). */
+  async asTrial(id, fn) {
+    this.trial = typeof id === 'string' && id ? id : null;
+    try {
+      return await fn();
+    } finally {
+      this.trial = null;
+    }
   }
 
   /** One undo step covering several files (AI edits that touch more than one file). */
@@ -120,9 +136,7 @@ export class Editor {
     const real = changes.filter((c) => c.before !== c.after);
     if (!real.length) return false;
     for (const c of real) await fs.writeFile(c.abs, c.after);
-    this.undoStack.push({ files: real, label });
-    if (this.undoStack.length > 300) this.undoStack.shift();
-    this.redoStack = [];
+    this.record({ files: real, label });
     return true;
   }
 
@@ -152,13 +166,14 @@ export class Editor {
     for (const [abs, after] of now) if (before.get(abs) !== after) files.push({ abs, before: before.get(abs) ?? null, after });
     for (const [abs, code] of before) if (!now.has(abs)) files.push({ abs, before: code, after: null });
     if (files.length) {
-      this.undoStack.push({ files, label });
-      this.redoStack = [];
+      this.record({ files, label });
     }
     return files.map((f) => f.abs);
   }
 
-  async undo() {
+  /** `discard`: the id of a trial edit to take back without offering it for redo. */
+  async undo({ discard } = {}) {
+    if (discard && this.undoStack.at(-1)?.trial?.id !== discard) throw new UserError('Another edit was made during the check, so the check stopped. Your edit was kept.');
     const h = this.undoStack.pop();
     if (!h) throw new UserError('Nothing to undo');
     const files = h.files || [h];
@@ -170,7 +185,8 @@ export class Editor {
       }
     }
     for (const f of files) await writeOrRemove(f.abs, f.before);
-    this.redoStack.push(h);
+    if (discard) this.redoStack = h.trial.redo;
+    else this.redoStack.push(h);
     return { message: `Undid: ${h.label}` };
   }
 
@@ -206,7 +222,13 @@ export class Editor {
       }
       case 'style': {
         const opts = this.styleOptions(req);
-        const r = impl.opStyle(before, abs, line, col, req.props || {}, opts);
+        // `also`: more elements of this file that get the same style, as one edit. The last one in the file
+        // goes first, because an edit moves everything behind it on the same line.
+        const places = [{ line, col }, ...(req.also || []).slice(0, 50).map((l) => this.resolve(l))];
+        if (places.some((p) => p.abs && p.abs !== abs)) throw new UserError('Invalid element location');
+        places.sort((x, y) => y.line - x.line || y.col - x.col);
+        let r = { code: before };
+        for (const p of places) r = impl.opStyle(r.code, abs, p.line, p.col, req.props || {}, opts);
         after = r.code;
         extra.strategy = r.strategy;
         // md:/hover: classes that also set these properties and may win over this edit.
@@ -232,6 +254,7 @@ export class Editor {
         throw new UserError(`Unknown operation: ${op}`);
     }
     const changed = await this.commit(abs, before, after, `${op} in ${path.relative(this.root, abs)}`);
+    if (this.trial && !changed) throw new UserError('No style changes');
     return { changed, ...extra };
   }
 
@@ -336,7 +359,9 @@ export class Editor {
     const variant = String(req.variant || '');
     if (!isVariant(variant)) throw new UserError('Unknown screen size or state.');
     if (variant && !this.tailwind) throw new UserError('Screen-size and hover styles need Tailwind CSS in this project. Ask AI instead.');
-    return { variant, tokens: this.tokens, rem: Number(req.rem) || undefined };
+    const keepFrom = String(req.keepFrom || '');
+    if (keepFrom && !this.tokens?.breakpoints[keepFrom]) throw new UserError('Unknown screen size or state.');
+    return { variant, keepFrom, inPlace: Boolean(this.trial), tokens: this.tokens, rem: Number(req.rem) || undefined };
   }
 
   /** An inline value beats every class, so before adding md:p-6 the inline padding becomes a normal class. */
@@ -361,6 +386,12 @@ export class Editor {
       if (bad) throw new UserError('This property can only be changed for all screen sizes.');
       if (this.classTarget(this.locate(code, abs, line, col).el).unsupported) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
       code = this.inlineToClass(code, abs, line, col, props, opts);
+    }
+    if (opts.keepFrom) {
+      const { lit, unsupported } = this.classTarget(this.locate(code, abs, line, col).el);
+      const kept = !unsupported && lit ? keepAt(code.slice(lit.start + 1, lit.end - 1), Object.keys(props).map(camel), opts.keepFrom, opts.tokens.breakpoints) : null;
+      if (kept === null) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      code = splice(code, lit.start + 1, lit.end - 1, kept);
     }
     let overrides = [];
     let entries = Object.entries(props).map(([k, v]) => [camel(k), v === undefined ? null : v]);

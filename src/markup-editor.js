@@ -2,7 +2,7 @@
 // Same contract as the JSX operations in editor.js.
 import { UserError } from './errors.js';
 import { parseMarkup, markupRange, walkMarkup, lineColAt } from './markup.js';
-import { applyTailwind, canHandle, otherVariants } from './tailwind.js';
+import { applyTailwind, canHandle, keepAt, otherVariants } from './tailwind.js';
 import { ATTR } from './transform.js';
 
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase());
@@ -62,6 +62,11 @@ export class MarkupOps {
     const clsOk = !cls || (!cls.dynamic && cls.valueStart !== undefined);
     for (const [k, v] of entries) (this.editor.tailwind && clsOk && canHandle(k) ? tw : css)[k] = v;
 
+    if (opts.keepFrom) {
+      const kept = cls && clsOk ? keepAt(cls.value, Object.keys(props), opts.keepFrom, opts.tokens.breakpoints) : null;
+      if (kept === null) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
+      code = splice(code, cls.valueStart, cls.valueEnd, kept);
+    }
     if (opts.variant) {
       if (!clsOk) throw new UserError('The classes of this element are computed in code. Ask AI to change it.');
       if (Object.keys(css).length) throw new UserError('This property can only be changed for all screen sizes.');

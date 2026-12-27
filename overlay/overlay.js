@@ -1,6 +1,6 @@
 /* Tactile in-page editor. Plain JS, no dependencies, isolated in a shadow root. */
 (() => {
-  if (window.__tactileLoaded) return;
+  if (window.__tactileLoaded || window.name === 'tactile-audit') return; // the page check opens hidden copies of the page
   window.__tactileLoaded = true;
 
   const script = document.querySelector('script[data-tactile-token]');
@@ -125,6 +125,48 @@
     'Decrease': 'إنقاص',
     'Increase': 'زيادة',
     'Element properties': 'خصائص العنصر',
+    'The page reloaded while a fix was being measured, so the fix was taken back.': 'أُعيد تحميل الصفحة أثناء قياس إصلاح، فتم التراجع عنه.',
+    'Check': 'فحص',
+    'Page check': 'فحص الصفحة',
+    'Check this page on phone, tablet and desktop, and fix what is wrong': 'افحص الصفحة على الجوال والتابلت والكمبيوتر وأصلح الأخطاء',
+    'Checking on phone, tablet and desktop…': 'جارٍ الفحص على الجوال والتابلت والكمبيوتر…',
+    'Trying a fix and measuring it…': 'جارٍ تجربة حل وقياسه…',
+    'Nothing found. This page looks fine at {w}px.': 'لا توجد مشاكل. الصفحة سليمة على {w} بكسل.',
+    '{n} found': 'عدد المشاكل: {n}',
+    'Fix': 'إصلاح',
+    'Fix all': 'إصلاح الكل',
+    'Fix with AI': 'إصلاح بالذكاء الاصطناعي',
+    'Check again': 'إعادة الفحص',
+    'Show': 'إظهار',
+    'needs {x}': 'المطلوب {x}',
+    'Fixed and measured again: {n}': 'تم إصلاحه وقياسه من جديد: {n}',
+    'Not fixed: {n}. Nothing was changed for these.': 'لم يُصلَح: {n}. لم يتغيّر شيء بسببها.',
+    'No safe fix found. {n} tried, none passed the check.': 'لم أجد حلاً آمناً. جُرّب {n} ولم ينجح أي منها.',
+    'Every fix is measured on all three sizes and kept only if it works and breaks nothing else.': 'كل إصلاح يُقاس على المقاسات الثلاثة، ولا يبقى إلا إذا نجح ولم يخرّب شيئاً آخر.',
+    'A matter of taste. Nothing is changed for you.': 'مسألة ذوق، ولن يتغيّر شيء تلقائياً.',
+    'The page scrolls sideways': 'الصفحة تتحرك بالعرض',
+    'Text sticks out of its box': 'النص يخرج من صندوقه',
+    'Text is cut off': 'النص مقصوص',
+    'Text is squeezed into a narrow column': 'النص محشور في عمود ضيق',
+    'Image does not load': 'الصورة لا تظهر',
+    'Image is stretched': 'الصورة ممطوطة',
+    'Too small to tap': 'أصغر من أن يُضغط بسهولة',
+    'Text is too small': 'النص صغير جداً',
+    'Lines are too close together': 'الأسطر متقاربة جداً',
+    'Lines are too long to read comfortably': 'الأسطر أطول من أن تُقرأ براحة',
+    'Texts in one row do not line up': 'نصوص الصف الواحد غير متحاذية',
+    'Text is hard to read on its background': 'النص صعب القراءة على خلفيته',
+    'Letter spacing breaks joined Arabic letters': 'تباعد الحروف يفكّك الحروف العربية المتصلة',
+    'Arabic text runs left to right': 'النص العربي اتجاهه من اليسار إلى اليمين',
+    'One item differs from its neighbours': 'عنصر مختلف عن العناصر المجاورة',
+    'Spacing is off the scale': 'مسافة خارج السلّم المعتمد',
+    'Purple-blue gradient, a very common template look': 'تدرّج بنفسجي/أزرق: شكل قوالب شائع جداً',
+    'Gradient text, a very common template look': 'نص بتدرّج لوني: شكل قوالب شائع جداً',
+    'Emoji used as icons': 'رموز إيموجي بدل الأيقونات',
+    'Row of identical icon + title + text cards': 'صف بطاقات متطابقة (أيقونة + عنوان + نص)',
+    'Another edit was made during the check, so the check stopped. Your edit was kept.': 'حصل تعديل آخر أثناء الفحص فتوقف الفحص. تعديلك محفوظ.',
+    'The page took too long to load for checking.': 'تأخرت الصفحة بالتحميل أثناء الفحص.',
+    'This page does not allow being shown in a frame, so it cannot be checked here. Try "npx tactile audit".': 'هذه الصفحة تمنع عرضها داخل إطار، فلا يمكن فحصها هنا. جرّب "npx tactile audit".',
     'Page editor toolbar': 'شريط محرر الصفحة',
     'Unknown screen size or state.': 'مقاس شاشة أو حالة غير معروفة.',
     'Screen-size and hover styles need Tailwind CSS in this project. Ask AI instead.': 'تنسيقات الشاشات والحالات تحتاج Tailwind CSS في هذا المشروع. اطلب من الذكاء الاصطناعي بدلاً من ذلك.',
@@ -397,6 +439,14 @@
   .pin { position: fixed; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 4px; background: var(--ac); color: #fff; font: 700 12px/24px ui-sans-serif, system-ui, sans-serif;
          text-align: center; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgba(0,0,0,.35); pointer-events: auto; cursor: pointer; transform: rotate(0); direction: ltr; }
   .pin.focus { box-shadow: 0 0 0 2px #fff, 0 0 0 5px color-mix(in srgb, var(--ac) 45%, transparent), 0 4px 12px rgba(0,0,0,.35); }
+  .checks { width: 380px !important; }
+  .checks ul { list-style: none; margin: 0 0 10px; padding: 0; }
+  .checks li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--hov); }
+  .checks li > i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #64748b; }
+  .checks li > i.error { background: #ef4444; } .checks li > i.warn { background: #f59e0b; } .checks li > i.fixed { background: #22c55e; }
+  .checks li > div { flex: 1; min-width: 0; line-height: 1.45; color: var(--tx); }
+  .checks li small { display: block; font-size: 11px; color: var(--tx4); overflow-wrap: anywhere; }
+  .checks li .btn { flex: none; }
   .notes { position: fixed; bottom: 70px; inset-inline-end: 16px; width: 320px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; pointer-events: auto;
            background: var(--bg); color: var(--tx); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.4); font-size: 12px; }
   .notes .nh { padding: 12px 14px 8px; position: relative; }
@@ -412,7 +462,7 @@
   .notes .nf .chk { display: flex; align-items: center; gap: 6px; color: var(--tx3); cursor: pointer; }
   .notes .nf .row2 { display: flex; gap: 6px; } .notes .nf .row2 .btn { flex: 1; }
   .empty { color: var(--tx5); padding: 8px 0 2px; line-height: 1.5; }
-  :host(.capturing) .panel, :host(.capturing) .notes, :host(.capturing) .dock, :host(.capturing) .toasts, :host(.capturing) .settings, :host(.capturing) .help, :host(.capturing) .box { display: none !important; }
+  :host(.capturing) .panel, :host(.capturing) .notes, :host(.capturing) .dock, :host(.capturing) .toasts, :host(.capturing) .settings, :host(.capturing) .checks, :host(.capturing) .help, :host(.capturing) .box { display: none !important; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   input[type=text], input[type=number], input[type=password], textarea, select {
     width: 100%; background: var(--field); color: var(--tx); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; font-size: 12px; outline: none; }
@@ -471,6 +521,7 @@
     <div class="notes" hidden></div>
     <div class="panel" role="region" hidden></div>
     <div class="settings" role="dialog" hidden></div>
+    <div class="settings checks" role="dialog" hidden></div>
     <div class="toasts" role="status" aria-live="polite"></div>
     <div class="help" hidden></div>
     <div class="dock" role="toolbar"></div>`;
@@ -517,6 +568,7 @@
       ${state.connError ? `<button data-a="conn" style="color:#fca5a5" title="${esc(tr(state.connError))}">${t('⚠ Not connected')}</button>` : ''}
       ${state.on ? `<span class="sep"></span>
       <button data-a="notes" class="${state.mode === 'notes' ? 'active' : ''}" title="${t('Numbered notes: mark places on the page, write a change next to each number, send them all to the AI (Alt+N)')}">① ${t('Notes')}${notes.length ? ` <span class="badge">${notes.length}</span>` : ''}</button>
+      <button data-a="check" title="${t('Check this page on phone, tablet and desktop, and fix what is wrong')}">◎ ${t('Check')}</button>
       <button data-a="undo" ${state.canUndo ? '' : 'disabled'} title="${t('Undo (Ctrl/Cmd+Z)')}">${t('↶ Undo')}</button>
       <button data-a="redo" ${state.canRedo ? '' : 'disabled'} title="${t('Redo (Ctrl/Cmd+Shift+Z)')}">↷</button>
       ${aiLabel ? `<span class="sep"></span><span style="padding:0 8px;color:#8a84a3" title="${t('AI edits run through {x}', { x: aiLabel })}">✦ ${aiLabel}</span>` : ''}` : ''}`;
@@ -528,10 +580,112 @@
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'toggle') setOn(!state.on);
     if (a === 'notes') setMode(state.mode === 'notes' ? 'edit' : 'notes');
+    if (a === 'check') checksEl.hidden ? openChecks() : closeChecks();
     if (a === 'undo') undo();
     if (a === 'redo') redo();
     if (a === 'conn') toast(`${state.connError} — run "npx tactile doctor" in your project folder for details.`, 'err');
     if (a === 'settings') settingsEl.hidden ? openSettings() : (settingsEl.hidden = true);
+  });
+
+  // ---------------- page check ----------------
+  const checksEl = $('.checks');
+  const checks = { session: null, issues: [], results: new Map(), busy: '' };
+  function loadAudit() {
+    return window.__tactileAudit ? Promise.resolve() : new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = API + '/audit.js';
+      s.onload = () => (s.remove(), resolve());
+      s.onerror = () => reject(new Error('Cannot reach the Tactile server (port 7331)'));
+      document.head.append(s);
+    });
+  }
+  async function openChecks() {
+    settingsEl.hidden = true;
+    help.hidden = true;
+    checksEl.hidden = false;
+    checks.results.clear();
+    await withChecks('Checking on phone, tablet and desktop…', async () => {
+      await loadAudit();
+      checks.session ||= new window.__tactileAudit.Session({ api });
+      checks.issues = await (checks.session.views ? checks.session.refresh() : checks.session.run());
+    });
+  }
+  function closeChecks() {
+    checksEl.hidden = true;
+    if (checks.busy) return; // finishes the fix it is measuring, then cleans up in withChecks
+    checks.session?.close();
+    checks.session = null;
+  }
+  async function withChecks(label, fn) {
+    if (checks.busy) return;
+    checks.busy = label;
+    renderChecks();
+    try {
+      await flushStyle();
+      await fn();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+    checks.busy = '';
+    if (checksEl.hidden) closeChecks();
+    else renderChecks();
+  }
+  const fixChecks = (only, ai) => withChecks('Trying a fix and measuring it…', async () => {
+    await checks.session.refresh();
+    const results = await checks.session.fixAll({ only, ai });
+    for (const r of results) checks.results.set(r.id, r);
+    checks.issues = checks.session.issues;
+    const fixed = results.filter((r) => r.status === 'fixed').length;
+    if (fixed) toast(t('Fixed and measured again: {n}', { n: fixed }));
+    if (results.length > fixed) toast(t('Not fixed: {n}. Nothing was changed for these.', { n: results.length - fixed }), 'err');
+  });
+  function renderChecks() {
+    checksEl.setAttribute('aria-label', t('Page check'));
+    checksEl.setAttribute('aria-busy', String(Boolean(checks.busy)));
+    const off = checks.busy ? 'disabled' : '';
+    const place = (loc) => `<span dir="ltr">${esc((loc || '').replace(/:\d+$/, ''))}</span>`;
+    const row = (i) => {
+      const r = checks.results.get(i.id);
+      const failed = r && r.status === 'open';
+      const button = i.level === 'advice' || !i.loc ? '' : failed ? (state.info?.ai ? `<button class="btn" data-c="ai" data-id="${esc(i.id)}" ${off}>${t('Fix with AI')}</button>` : '') : `<button class="btn" data-c="fix" data-id="${esc(i.id)}" ${off}>${t('Fix')}</button>`;
+      return `<li><i class="${i.level}"></i><div>${t(i.title)}${i.value ? ` <b dir="ltr">${esc(i.value)}</b>` : ''}${i.need ? ` (${t('needs {x}', { x: esc(i.need) })})` : ''}
+        <small>${place(i.loc)} · <span dir="ltr">${i.widths.join(', ')}px</span>${i.text ? ` · “${esc(i.text.slice(0, 40))}”` : ''}</small>
+        ${failed ? `<small>${t('No safe fix found. {n} tried, none passed the check.', { n: r.tried.length })}${r.hint ? `<br>${esc(r.hint)}` : ''}</small>` : ''}${i.level === 'advice' ? `<small>${t('A matter of taste. Nothing is changed for you.')}</small>` : ''}</div>
+        ${i.loc ? `<button class="btn" data-c="show" data-loc="${esc(i.loc)}">${t('Show')}</button>` : ''}${button}</li>`;
+    };
+    const fixed = [...checks.results.values()].filter((r) => r.status === 'fixed');
+    const scroll = checksEl.scrollTop;
+    checksEl.innerHTML = `
+      <button class="x" data-c="close" title="${t('Close (Esc)')}">✕</button>
+      <h3>◎ ${t('Page check')}</h3>
+      <p>${checks.busy ? `<span class="spin"></span> ${t(checks.busy)}` : checks.issues.length ? t('{n} found', { n: checks.issues.length }) + '. ' + t('Every fix is measured on all three sizes and kept only if it works and breaks nothing else.') : t('Nothing found. This page looks fine at {w}px.', { w: `<span dir="ltr">${(window.__tactileAudit?.WIDTHS || []).join(', ')}</span>` })}</p>
+      <ul>${fixed.map((r) => `<li><i class="fixed"></i><div>✓ ${t(window.__tactileAudit.RULES[r.rule].title)}<small>${place(r.loc)}</small></div></li>`).join('')}${checks.issues.map(row).join('')}</ul>
+      <div class="btns">
+        ${checks.issues.some((i) => i.level !== 'advice' && i.loc && !checks.results.has(i.id)) ? `<button class="btn primary" data-c="all" ${off}>${t('Fix all')}</button>` : ''}
+        <button class="btn" data-c="again" ${off}>${t('Check again')}</button>
+      </div>`;
+    checksEl.scrollTop = scroll;
+    a11y(checksEl);
+  }
+  checksEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    const { c, id, loc } = b.dataset;
+    if (c === 'close') closeChecks();
+    if (c === 'again') openChecks();
+    if (c === 'all') fixChecks();
+    if (c === 'fix') fixChecks([id]);
+    if (c === 'ai') fixChecks([id], true);
+    if (c === 'show') {
+      const el = instances(loc)[0];
+      if (!el) return;
+      select(el);
+      el.scrollIntoView({ block: 'center' });
+    }
+  });
+  checksEl.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') closeChecks();
   });
 
   // ---------------- settings ----------------
@@ -1718,6 +1872,12 @@
       }
       renderDock();
       if (state.sel) renderPanel();
+      // The page went away while a fix was being measured: nobody knows if it works, so it goes back.
+      const pending = sessionStorage.getItem('tactile:trial');
+      if (pending) {
+        sessionStorage.removeItem('tactile:trial');
+        api('/api/undo', { discard: pending }).then(() => toast('The page reloaded while a fix was being measured, so the fix was taken back.', 'err'), () => {});
+      }
     })
     .catch((e) => {
       state.connError = /fetch/i.test(e.message) ? 'Cannot reach the Tactile server (port 7331)' : e.message;

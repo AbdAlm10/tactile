@@ -60,6 +60,34 @@ At the top of the panel pick **what you are editing**: all screens or one breakp
 
 Values that exist in your theme are written as your theme: 24px becomes `p-6`, your brand color becomes `bg-brand`. Tactile reads Tailwind 4 `@theme` blocks and Tailwind 3 `tailwind.config.*`, including custom breakpoints. Anything else is written exactly as you typed it (`p-[23px]`). Your own colors also show as swatches under each color field.
 
+## Page check: find formatting problems and fix them
+
+Press **◎ Check** in the Tactile bar. The page is measured at 375, 768 and 1440 px, and you get a list with the measured value and the source line of each problem: sideways scrolling, text that overflows, is cut off or squeezed, low contrast, small tap targets, tiny or cramped text, stretched or missing images, spacing off the scale, items that differ from their neighbours, texts that do not line up, and Arabic text with the wrong direction or broken letter spacing.
+
+**Fix** and **Fix all** need no AI. Candidates come from your own theme (colors, spacing, breakpoints). Each one is tried on hidden copies of the page, written to your source, and measured again at every width. It stays only if the problem is gone and nothing else got worse; otherwise it is taken back. When a problem exists on small screens only, larger screens keep their layout (`grid-cols-3` becomes `grid-cols-1 md:grid-cols-3`). Light text is never turned dark or the other way round: when only a new section color would help, you get a suggestion and decide yourself. What has no safe fix is left alone, or can go to the AI, whose edit has to pass the same check.
+
+Some findings are only a matter of taste, such as purple gradients or rows of identical cards. They are marked as advice: they say a look is common, not that a page was made by AI, and nothing is changed for you.
+
+```bash
+npx tactile audit http://localhost:5173                 # list the problems (also works on pages without Tactile)
+npx tactile audit http://localhost:5173 --fix           # fix them in your code
+npx tactile audit http://localhost:5173 --shots=shots   # also save screenshots
+```
+
+Other options: `--json`, `--md`, `--widths=375,1440`, `--strict` (warnings count too), `--ai` (with `--fix`), `--baseline=old.json` (only new problems count). The exit code is 1 when errors are found. It uses the project's Playwright or Puppeteer.
+
+**For coding agents** (Claude Code, Cursor and others that support MCP), so they can see and correct what they build:
+
+```bash
+claude mcp add tactile -- npx tactile mcp
+```
+
+Tools: `check_page`, `fix_issues`, `verify` (what changed after the agent's own edits) and `locate` (which line draws this element).
+
+**On pull requests:** [`examples/github-check.yml`](examples/github-check.yml) posts the findings and before/after screenshots.
+
+What it does not see: hover and focus states, pages behind steps it does not click through, text on pictures or gradients, and whether a design is good.
+
 ## AI setup
 
 Click **⚙** in Tactile's bottom bar and paste an API key from any supported provider: **OpenAI, Google Gemini, Anthropic Claude, Groq, OpenRouter, xAI Grok, DeepSeek or Mistral**. Tactile detects the provider from the key and picks that provider's strongest model automatically.

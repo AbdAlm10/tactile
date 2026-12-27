@@ -133,7 +133,29 @@ export const GROUPS = {
   width: { match: (c) => /^w-/.test(c), make: (v, T, rem) => space('w', v, T, rem) },
   height: { match: (c) => /^h-/.test(c), make: (v, T, rem) => space('h', v, T, rem) },
   gap: { match: (c) => /^gap-/.test(c), make: (v, T, rem) => space('gap', v, T, rem) },
+  rowGap: { match: (c) => /^gap-y-/.test(c), make: (v, T, rem) => space('gap-y', v, T, rem), expand: splitGap },
+  columnGap: { match: (c) => /^gap-x-/.test(c), make: (v, T, rem) => space('gap-x', v, T, rem), expand: splitGap },
+  minWidth: { match: (c) => /^min-w-/.test(c), make: (v, T, rem) => space('min-w', v, T, rem) },
+  minHeight: { match: (c) => /^min-h-/.test(c), make: (v, T, rem) => space('min-h', v, T, rem) },
+  maxWidth: { match: (c) => /^max-w-/.test(c), make: (v, T, rem) => ({ '100%': 'max-w-full', '65ch': 'max-w-prose', none: 'max-w-none' })[v] || space('max-w', v, T, rem) },
+  gridTemplateColumns: {
+    match: (c) => /^grid-cols-/.test(c),
+    make: (v) => {
+      const m = /^repeat\((\d+), ?minmax\(0(?:px)?, ?1fr\)\)$/.exec(v);
+      return m ? `grid-cols-${m[1]}` : `grid-cols-[${px(v)}]`;
+    },
+  },
+  flexWrap: { match: (c) => /^flex-(wrap|nowrap|wrap-reverse)$/.test(c), make: (v) => `flex-${v}` },
+  flexDirection: { match: (c) => /^flex-(row|col)(-reverse)?$/.test(c), make: (v) => `flex-${v.replace('column', 'col')}` },
+  alignItems: { match: (c) => /^items-(start|end|center|baseline|stretch)$/.test(c), make: (v) => `items-${v.replace('flex-', '')}` },
+  objectFit: { match: (c) => /^object-(contain|cover|fill|none|scale-down)$/.test(c), make: (v) => `object-${v}` },
+  // Written as an arbitrary property: Tailwind has a named class for it only since 4.1.
+  overflowWrap: { match: (c) => /^(break-(normal|words)|wrap-(anywhere|break-word|normal)|\[overflow-wrap:.+\])$/.test(c), make: (v) => `[overflow-wrap:${v}]` },
 };
+function splitGap(c) {
+  const m = /^gap-(?![xy]-)(.+)$/.exec(c);
+  return m ? [`gap-x-${m[1]}`, `gap-y-${m[1]}`] : [c];
+}
 
 export function canHandle(prop) {
   return prop in GROUPS;
@@ -161,9 +183,10 @@ export const isVariant = (v) => v === '' || /^[\w@*>[\]().,%=&/-]+(:[\w@*>[\]().
 /**
  * @param {string} classList
  * @param {Record<string, string|null>} props  null/'' removes the property
- * @param {{ tokens?: object|null, variant?: string, rem?: number }} [options]
+ * @param {{ tokens?: object|null, variant?: string, rem?: number, inPlace?: boolean }} [options]
+ *   inPlace: put a new class where the old one was (small diffs) instead of at the end
  */
-export function applyTailwind(classList, props, { tokens = null, variant = '', rem } = {}) {
+export function applyTailwind(classList, props, { tokens = null, variant = '', rem, inPlace = false } = {}) {
   let list = classList.split(/\s+/).filter(Boolean);
   // Rewrites the classes of the edited variant only: fn(base) returns the classes to put in its place.
   const map = (fn) => {
@@ -183,8 +206,43 @@ export function applyTailwind(classList, props, { tokens = null, variant = '', r
     const g = GROUPS[prop];
     if (!g) continue;
     if (g.expand) map((b) => g.expand(b));
+    const at = !inPlace ? -1 : list.findIndex((t) => {
+      const c = parseClass(t);
+      return c.variant === variant && g.match(c.base);
+    });
     map((b) => (g.match(b) ? [] : [b]));
-    if (value !== null && value !== '' && value !== undefined) list.push((variant ? variant + ':' : '') + g.make(value, tokens, rem));
+    if (value !== null && value !== '' && value !== undefined) list.splice(at < 0 ? list.length : at, 0, (variant ? variant + ':' : '') + g.make(value, tokens, rem));
+  }
+  // pt-1 pb-1 -> py-1 when both were set together.
+  for (const [name, k] of [['padding', 'p'], ['margin', 'm']]) {
+    for (const [A, B, a, b, xy] of [['Top', 'Bottom', 't', 'b', 'y'], ['Left', 'Right', 'l', 'r', 'x']]) {
+      if (!props[name + A] || props[name + A] !== props[name + B]) continue;
+      const pre = variant ? variant + ':' : '';
+      const cls = (GROUPS[name + A].make(props[name + A], tokens, rem));
+      const [i, j] = [list.indexOf(pre + cls), list.indexOf(pre + cls.replace(`${k}${a}-`, `${k}${b}-`))];
+      if (i < 0 || j < 0) continue;
+      list[i] = pre + cls.replace(`${k}${a}-`, `${k}${xy}-`);
+      list.splice(j, 1);
+    }
+  }
+  return list.join(' ');
+}
+
+/**
+ * Before a base style changes for small screens only: gives the breakpoint `name` the classes the element
+ * has today, so it and everything wider stay as they are. Breakpoints that already set the property win.
+ */
+export function keepAt(classList, props, name, breakpoints) {
+  const list = classList.split(/\s+/).filter(Boolean);
+  const parsed = list.map(parseClass);
+  const DEFAULTS = { flexDirection: 'flex-row', gridTemplateColumns: 'grid-cols-none', flexWrap: 'flex-nowrap' };
+  for (const prop of props) {
+    const sets = (c) => GROUPS[prop]?.match(c.base);
+    if (parsed.some((c) => breakpoints[c.variant] <= breakpoints[name] && sets(c))) continue;
+    const today = parsed.filter((c) => !c.variant && sets(c));
+    if (today.length) list.splice(list.indexOf(join(today.at(-1), today.at(-1).base)) + 1, 0, ...today.map((c) => join({ ...c, variant: name }, c.base)));
+    else if (DEFAULTS[prop]) list.push(`${name}:${DEFAULTS[prop]}`);
+    else return null;
   }
   return list.join(' ');
 }

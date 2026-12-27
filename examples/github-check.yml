@@ -1,0 +1,42 @@
+# Copy to .github/workflows/page-check.yml in your project.
+# Checks a page of every pull request; fails only on problems the base branch does not have.
+name: Page check
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PAGE: http://localhost:5173/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+      - uses: actions/checkout@v4
+        with:
+          path: after
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Measure the base branch
+        working-directory: before
+        run: |
+          npm ci && npx playwright install --with-deps chromium
+          npm run dev > /dev/null 2>&1 & echo $! > ../pid
+          npx --yes wait-on "$PAGE"
+          npx tactile audit "$PAGE" --json --shots=../shots/before > ../before.json || true
+          pkill -P "$(cat ../pid)"; sleep 2
+      - name: Measure this pull request
+        working-directory: after
+        run: |
+          npm ci
+          npm run dev > /dev/null 2>&1 &
+          npx --yes wait-on "$PAGE"
+          npx tactile audit "$PAGE" --md --baseline=../before.json --shots=../shots/after >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: before-and-after
+          path: shots
