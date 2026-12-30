@@ -44,7 +44,7 @@ npm run dev
 
 ## بيشتغل مع
 
-Next.js · Vite (React و Vue و Svelte و Solid) · Astro · Remix · Expo / React Native · HTML عادي
+مشاريع Next.js · Vite (React و Vue و Svelte و Solid) · Astro · Remix · Expo / React Native · HTML عادي
 
 وبيكتب بأسلوب مشروعك: Tailwind أو `style`.
 
