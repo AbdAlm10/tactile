@@ -54,4 +54,8 @@ npm run dev
 
 إذا علق شي: `npx tactile doctor`. كل التفاصيل بـ [الدليل الكامل](docs/README.en.md).
 
+## الرخصة
+
+[MIT](LICENSE): استخدمه وعدّله وشاركه.
+
 </div>
